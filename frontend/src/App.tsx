@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 
+import { FloatingStatusPill } from './components/FloatingStatusPill';
 import { Header, type BackendConnectionState } from './components/Header';
 import { HistoryList } from './components/HistoryList';
 import { AlertIcon } from './components/Icons';
 import { JobProgress } from './components/JobProgress';
 import { PreviewCard } from './components/PreviewCard';
+import { PreviewSkeleton } from './components/PreviewSkeleton';
 import { SettingsModal } from './components/SettingsModal';
 import { modeToQuickTab, UrlInputCard, type QuickTabId } from './components/UrlInputCard';
 import { useDownloadJob, type CompletedDownloadRecord } from './hooks/useDownloadJob';
@@ -27,6 +31,11 @@ import type {
 } from './types/api';
 import { looksLikeDirectFileUrl } from './utils/formatters';
 
+interface DeletedHistoryUndo {
+  item: HistoryItem;
+  index: number;
+}
+
 function resolveModeForRequest(tab: QuickTabId, rawUrl: string): MediaMode {
   if (tab === 'media') {
     return looksLikeDirectFileUrl(rawUrl) ? 'direct' : 'gallery';
@@ -48,6 +57,14 @@ function pickInitialFormatId(
   return preview.formats[0].format_id;
 }
 
+function persistHistorySnapshot(items: HistoryItem[]): void {
+  try {
+    window.localStorage.setItem('uld_history_v1', JSON.stringify(items));
+  } catch {
+    // Ignore storage errors safely.
+  }
+}
+
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => getSettings());
   const [history, setHistory] = useState<HistoryItem[]>(() => getHistory());
@@ -64,12 +81,16 @@ export default function App() {
   const [isInspecting, setIsInspecting] = useState(false);
   const [inspectError, setInspectError] = useState<string | null>(null);
   const [errorNeedsSettings, setErrorNeedsSettings] = useState(false);
+  const [shakeKey, setShakeKey] = useState(0);
 
   const [preview, setPreview] = useState<InspectResponse | null>(null);
   const [inspectedUrl, setInspectedUrl] = useState('');
   const [inspectedMode, setInspectedMode] = useState<MediaMode>('auto');
   const [selectedFormatId, setSelectedFormatId] = useState('best');
   const [noWatermark, setNoWatermark] = useState(true);
+
+  const [undoRecord, setUndoRecord] = useState<DeletedHistoryUndo | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const pendingShareInspectRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -84,6 +105,14 @@ export default function App() {
       metaTheme.setAttribute('content', settings.theme === 'dark' ? '#141413' : '#F5F2EB');
     }
   }, [settings.theme]);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
 
   const refreshHealth = useCallback(async (targetSettings?: AppSettings) => {
     const current = targetSettings ?? getSettings();
@@ -119,10 +148,54 @@ export default function App() {
     handleDownloadCompleted,
   );
 
-  const handleToggleTheme = () => {
+  const handleToggleTheme = (event: MouseEvent<HTMLButtonElement>) => {
     const nextTheme = settings.theme === 'dark' ? 'light' : 'dark';
-    const updated = saveSettings({ theme: nextTheme });
-    setSettings(updated);
+    const applyNextTheme = () => {
+      const updated = saveSettings({ theme: nextTheme });
+      setSettings(updated);
+    };
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const docWithTransition = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+
+    if (prefersReduced || typeof docWithTransition.startViewTransition !== 'function') {
+      applyNextTheme();
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX > 0 ? event.clientX : rect.left + rect.width / 2;
+    const y = event.clientY > 0 ? event.clientY : rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    const transition = docWithTransition.startViewTransition(() => {
+      flushSync(() => {
+        applyNextTheme();
+      });
+    });
+
+    void transition.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${endRadius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 380,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        },
+      );
+    });
   };
 
   const handleSaveSettings = (partial: Partial<AppSettings>) => {
@@ -142,12 +215,14 @@ export default function App() {
       if (!trimmed) {
         setInspectError('Masukkan tautan http atau https terlebih dahulu.');
         setErrorNeedsSettings(false);
+        setShakeKey((prev) => prev + 1);
         return;
       }
 
       if (!/^https?:\/\//i.test(trimmed)) {
         setInspectError('Tautan harus diawali dengan http:// atau https://.');
         setErrorNeedsSettings(false);
+        setShakeKey((prev) => prev + 1);
         return;
       }
 
@@ -172,6 +247,9 @@ export default function App() {
             err.code === 'NETWORK' ||
             err.code === 'UNAUTHORIZED';
           setErrorNeedsSettings(needsConfig);
+          if (err.code === 'VALIDATION') {
+            setShakeKey((prev) => prev + 1);
+          }
           if (err.code === 'NETWORK') {
             setConnection({ status: 'offline', message: err.message });
           }
@@ -229,7 +307,6 @@ export default function App() {
       audioFormat = chosen.ext === 'm4a' ? 'm4a' : 'mp3';
     }
 
-    // For TikTok with No Watermark enabled, ensure default clean yt-dlp stream behavior.
     const isTikTok = preview.platform.toLowerCase().includes('tiktok');
     if (isTikTok && noWatermark && downloadMode !== 'audio' && formatId === 'best') {
       formatId = 'best';
@@ -253,10 +330,45 @@ export default function App() {
   };
 
   const handleRemoveHistoryItem = (id: string) => {
-    setHistory(removeHistoryItem(id));
+    const targetIndex = history.findIndex((item) => item.id === id);
+    const targetItem = targetIndex >= 0 ? history[targetIndex] : null;
+    const nextHistory = removeHistoryItem(id);
+    setHistory(nextHistory);
+
+    if (targetItem) {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+      setUndoRecord({ item: targetItem, index: targetIndex });
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoRecord(null);
+      }, 5000);
+    }
+  };
+
+  const handleUndoRemove = () => {
+    if (!undoRecord) {
+      return;
+    }
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setHistory((current) => {
+      if (current.some((item) => item.id === undoRecord.item.id)) {
+        return current;
+      }
+      const next = [...current];
+      const insertAt = Math.min(undoRecord.index, next.length);
+      next.splice(insertAt, 0, undoRecord.item);
+      persistHistorySnapshot(next);
+      return next;
+    });
+    setUndoRecord(null);
   };
 
   const handleClearHistory = () => {
+    setUndoRecord(null);
     setHistory(clearHistory());
   };
 
@@ -264,116 +376,173 @@ export default function App() {
     connection.status === 'unconfigured' || connection.status === 'offline';
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-ground)] text-[var(--text-primary)]">
-      <Header
-        connection={connection}
-        theme={settings.theme}
-        onToggleTheme={handleToggleTheme}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onRefreshHealth={() => void refreshHealth(settings)}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-dvh flex-col bg-[var(--bg-ground)] text-[var(--text-primary)]">
+        <Header
+          connection={connection}
+          theme={settings.theme}
+          onToggleTheme={handleToggleTheme}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onRefreshHealth={() => void refreshHealth(settings)}
+        />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-12 pt-5 sm:px-6 sm:pt-7">
-        {showOfflineBanner && (
-          <div
-            role="status"
-            className="mb-5 flex flex-col gap-3 rounded-xl border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] p-4 text-[var(--status-warn-fg)] sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
-              <div className="min-w-0 text-sm">
-                <p className="font-bold">
-                  {connection.status === 'unconfigured'
-                    ? 'Backend Base URL belum diatur'
-                    : 'Backend sedang Offline'}
-                </p>
-                <p className="mt-0.5 text-xs sm:text-sm">
-                  {connection.status === 'unconfigured'
-                    ? 'Nyalakan notebook Colab atau server lokal, lalu tempel URL backend di Pengaturan.'
-                    : connection.message}
-                </p>
+        <FloatingStatusPill job={job} />
+
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-7">
+          {showOfflineBanner && (
+            <div
+              role="status"
+              className="mb-5 flex flex-col gap-3 rounded-2xl border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] p-4 text-[var(--status-warn-fg)] sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
+                <div className="min-w-0 text-sm">
+                  <p className="font-bold">
+                    {connection.status === 'unconfigured'
+                      ? 'Backend Base URL belum diatur'
+                      : 'Backend sedang Offline'}
+                  </p>
+                  <p className="mt-0.5 text-xs sm:text-sm">
+                    {connection.status === 'unconfigured'
+                      ? 'Nyalakan notebook Colab atau server lokal, lalu tempel URL backend di Pengaturan.'
+                      : connection.message}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {connection.status === 'offline' && (
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    type="button"
+                    onClick={() => void refreshHealth(settings)}
+                    className="min-h-[44px] rounded-xl border border-current px-3.5 text-xs font-bold hover:opacity-85"
+                  >
+                    Cek Ulang
+                  </motion.button>
+                )}
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="min-h-[44px] rounded-xl bg-[var(--status-warn-fg)] px-4 text-xs font-bold text-[var(--status-warn-bg)] hover:opacity-90"
+                >
+                  Atur URL Backend
+                </motion.button>
               </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {connection.status === 'offline' && (
-                <button
-                  type="button"
-                  onClick={() => void refreshHealth(settings)}
-                  className="min-h-[44px] rounded-lg border border-current px-3.5 text-xs font-bold hover:opacity-85"
-                >
-                  Cek Ulang
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="min-h-[44px] rounded-lg bg-[var(--status-warn-fg)] px-4 text-xs font-bold text-[var(--status-warn-bg)] hover:opacity-90"
-              >
-                Atur URL Backend
-              </button>
-            </div>
-          </div>
-        )}
+          )}
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.35fr_1fr] lg:items-start lg:gap-6">
-          <div className="min-w-0 space-y-5">
-            <UrlInputCard
-              url={url}
-              activeTab={activeTab}
-              isInspecting={isInspecting}
-              inspectError={inspectError}
-              errorNeedsSettings={errorNeedsSettings}
-              onUrlChange={(value) => {
-                pendingShareInspectRef.current = null;
-                setUrl(value);
-                if (inspectError) setInspectError(null);
-              }}
-              onTabChange={setActiveTab}
-              onSubmitInspect={() => void handleInspect()}
-              onOpenSettings={() => setSettingsOpen(true)}
-            />
-
-            <JobProgress
-              job={job}
-              onReset={resetJob}
-              onRetry={preview ? handleStartDownload : undefined}
-            />
-
-            {preview && (
-              <PreviewCard
-                preview={preview}
-                selectedFormatId={selectedFormatId}
-                noWatermark={noWatermark}
-                isDownloading={isDownloading}
-                onSelectFormat={setSelectedFormatId}
-                onToggleNoWatermark={setNoWatermark}
-                onStartDownload={handleStartDownload}
+          <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12 lg:items-start">
+            <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
+              <UrlInputCard
+                url={url}
+                activeTab={activeTab}
+                isInspecting={isInspecting}
+                inspectError={inspectError}
+                errorNeedsSettings={errorNeedsSettings}
+                shakeKey={shakeKey}
+                onUrlChange={(value) => {
+                  pendingShareInspectRef.current = null;
+                  setUrl(value);
+                  if (inspectError) setInspectError(null);
+                }}
+                onTabChange={setActiveTab}
+                onSubmitInspect={() => void handleInspect()}
+                onOpenSettings={() => setSettingsOpen(true)}
               />
-            )}
+
+              <JobProgress
+                job={job}
+                onReset={resetJob}
+                onRetry={preview ? handleStartDownload : undefined}
+              />
+
+              <AnimatePresence mode="wait">
+                {isInspecting ? (
+                  <motion.div
+                    key="preview-skeleton"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.16 }}
+                  >
+                    <PreviewSkeleton />
+                  </motion.div>
+                ) : preview ? (
+                  <motion.div
+                    key={`preview-${inspectedUrl}`}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <PreviewCard
+                      preview={preview}
+                      selectedFormatId={selectedFormatId}
+                      noWatermark={noWatermark}
+                      isDownloading={isDownloading}
+                      jobPhase={job.phase}
+                      jobProgress={job.progress}
+                      onSelectFormat={setSelectedFormatId}
+                      onToggleNoWatermark={setNoWatermark}
+                      onStartDownload={handleStartDownload}
+                    />
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+
+            <aside className="min-w-0 lg:col-span-5" aria-label="Riwayat unduhan tersimpan">
+              <HistoryList
+                items={history}
+                onReuseUrl={handleReuseUrl}
+                onRemoveItem={handleRemoveHistoryItem}
+              />
+            </aside>
           </div>
+        </main>
 
-          <aside className="min-w-0" aria-label="Riwayat unduhan tersimpan">
-            <HistoryList
-              items={history}
-              onReuseUrl={handleReuseUrl}
-              onRemoveItem={handleRemoveHistoryItem}
-            />
-          </aside>
+        <footer className="border-t border-[var(--border-soft)] px-4 py-4 text-center text-xs text-[var(--text-secondary)]">
+          Universal Link Downloader · Hanya untuk tautan media dan file publik tanpa DRM.
+        </footer>
+
+        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+          <AnimatePresence>
+            {undoRecord && (
+              <motion.div
+                key={`undo-${undoRecord.item.id}`}
+                initial={{ opacity: 0, y: 20, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 14, scale: 0.95 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                role="status"
+                className="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm text-[var(--text-primary)] shadow-lg"
+              >
+                <span className="min-w-0 truncate">
+                  Riwayat dihapus: <strong>{undoRecord.item.title}</strong>
+                </span>
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  type="button"
+                  onClick={handleUndoRemove}
+                  className="min-h-[44px] shrink-0 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+                >
+                  Undo
+                </motion.button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      </main>
 
-      <footer className="border-t border-[var(--border-soft)] px-4 py-4 text-center text-xs text-[var(--text-secondary)]">
-        Universal Link Downloader · Hanya untuk tautan media dan file publik tanpa DRM.
-      </footer>
-
-      <SettingsModal
-        isOpen={settingsOpen}
-        settings={settings}
-        historyCount={history.length}
-        onClose={() => setSettingsOpen(false)}
-        onSave={handleSaveSettings}
-        onClearHistory={handleClearHistory}
-      />
-    </div>
+        <SettingsModal
+          isOpen={settingsOpen}
+          settings={settings}
+          historyCount={history.length}
+          onClose={() => setSettingsOpen(false)}
+          onSave={handleSaveSettings}
+          onClearHistory={handleClearHistory}
+        />
+      </div>
+    </MotionConfig>
   );
 }

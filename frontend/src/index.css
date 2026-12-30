@@ -11,6 +11,7 @@
   --accent: #c2410c;
   --accent-hover: #9a3412;
   --accent-ink: #ffffff;
+  --spotlight-color: rgba(194, 65, 12, 0.28);
   --status-ok-bg: #dcfce7;
   --status-ok-fg: #15803d;
   --status-err-bg: #fee2e2;
@@ -32,6 +33,7 @@
   --accent: #fb923c;
   --accent-hover: #fdba74;
   --accent-ink: #141413;
+  --spotlight-color: rgba(251, 146, 60, 0.32);
   --status-ok-bg: #14532d;
   --status-ok-fg: #86efac;
   --status-err-bg: #450a0a;
@@ -90,7 +92,113 @@
   }
 }
 
+/* View Transitions API theme circular wipe */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Desktop-only subtle radial spotlight on 1px card border */
+.spotlight-border {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .spotlight-card:hover .spotlight-border {
+    opacity: 1;
+  }
+
+  .spotlight-border {
+    background: radial-gradient(
+      260px circle at var(--spot-x, -200px) var(--spot-y, -200px),
+      var(--spotlight-color),
+      transparent 70%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+}
+
+@keyframes radar-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  75%,
+  100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+.animate-radar-ping {
+  animation: radar-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-subtle);
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  animation: shimmer-sweep 1.4s ease-in-out infinite;
+}
+
+:root[data-theme="dark"] .skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .animate-radar-ping {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .skeleton-shimmer::after {
+    animation: none !important;
+    display: none;
+  }
+
   *,
   *::before,
   *::after {

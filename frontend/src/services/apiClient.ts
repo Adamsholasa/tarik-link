@@ -34,6 +34,12 @@ interface ConnectionOverride {
   apiKey?: string;
 }
 
+export interface FileStreamProgress {
+  loaded: number;
+  total: number | null;
+  percent: number | null;
+}
+
 function resolveConnection(override?: ConnectionOverride): {
   baseUrl: string;
   apiKey: string;
@@ -49,6 +55,15 @@ function resolveConnection(override?: ConnectionOverride): {
     );
   }
   return { baseUrl, apiKey };
+}
+
+export function hasConfiguredApiKey(): boolean {
+  return getSettings().apiKey.trim().length > 0;
+}
+
+export function getDirectFileDownloadUrl(jobId: string): string {
+  const { baseUrl } = resolveConnection();
+  return `${baseUrl}/api/file/${encodeURIComponent(jobId)}`;
 }
 
 function buildHeaders(apiKey: string, isJson: boolean): HeadersInit {
@@ -209,9 +224,22 @@ export function getJobStatus(jobId: string): Promise<JobStatusResponse> {
   });
 }
 
+export function triggerNativeBrowserDownload(fileUrl: string, filename?: string): void {
+  const anchor = document.createElement('a');
+  anchor.href = fileUrl;
+  anchor.rel = 'noopener';
+  if (filename) {
+    anchor.download = filename;
+  }
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
 export async function downloadJobFile(
   jobId: string,
   fallbackFilename = 'download',
+  onProgress?: (progress: FileStreamProgress) => void,
 ): Promise<{ blob: Blob; filename: string }> {
   const { baseUrl, apiKey } = resolveConnection();
   try {
@@ -229,7 +257,37 @@ export async function downloadJobFile(
       response.headers.get('content-disposition'),
       fallbackFilename,
     );
-    const blob = await response.blob();
+
+    const rawLength = response.headers.get('content-length');
+    const total = rawLength && /^\d+$/.test(rawLength) ? Number(rawLength) : null;
+    const contentType = response.headers.get('content-type') || 'application/octet-stream';
+
+    if (!response.body || typeof response.body.getReader !== 'function') {
+      const blob = await response.blob();
+      onProgress?.({ loaded: blob.size, total: total ?? blob.size, percent: 100 });
+      return { blob, filename };
+    }
+
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (value) {
+        chunks.push(value);
+        loaded += value.byteLength;
+        const percent =
+          total && total > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : null;
+        onProgress?.({ loaded, total, percent });
+      }
+    }
+
+    const blob = new Blob(chunks as BlobPart[], { type: contentType });
+    onProgress?.({ loaded, total: total ?? loaded, percent: 100 });
     return { blob, filename };
   } catch (err) {
     if (err instanceof ApiError) {

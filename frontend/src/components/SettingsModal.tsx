@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 
 import { ApiError, checkHealth } from '../services/apiClient';
 import type { AppSettings, DefaultQuality, MediaMode } from '../types/api';
@@ -18,6 +26,8 @@ type TestState =
   | { kind: 'testing' }
   | { kind: 'ok'; message: string }
   | { kind: 'error'; message: string };
+
+const HOLD_DURATION_MS = 1200;
 
 const QUALITY_OPTIONS: ReadonlyArray<{ value: DefaultQuality; label: string }> = [
   { value: 'best', label: 'Best Quality (Auto)' },
@@ -51,12 +61,29 @@ export function SettingsModal({
   const [defaultQuality, setDefaultQuality] = useState<DefaultQuality>(settings.defaultQuality);
   const [defaultMode, setDefaultMode] = useState<MediaMode>(settings.defaultMode);
   const [testState, setTestState] = useState<TestState>({ kind: 'idle' });
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [isHolding, setIsHolding] = useState(false);
+  const [clearedNotice, setClearedNotice] = useState(false);
+
   const urlInputRef = useRef<HTMLInputElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const holdRafRef = useRef<number | null>(null);
+  const holdStartRef = useRef<number>(0);
+
+  const stopHold = useCallback((reset: boolean) => {
+    if (holdRafRef.current !== null) {
+      window.cancelAnimationFrame(holdRafRef.current);
+      holdRafRef.current = null;
+    }
+    setIsHolding(false);
+    if (reset) {
+      setHoldProgress(0);
+    }
+  }, []);
 
   useEffect(() => {
     if (!isOpen) {
+      stopHold(true);
       if (previousFocusRef.current) {
         previousFocusRef.current.focus();
         previousFocusRef.current = null;
@@ -70,13 +97,14 @@ export function SettingsModal({
     setDefaultQuality(settings.defaultQuality);
     setDefaultMode(settings.defaultMode);
     setTestState({ kind: 'idle' });
-    setConfirmClear(false);
+    setClearedNotice(false);
+    stopHold(true);
 
     const frame = window.requestAnimationFrame(() => {
       urlInputRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [isOpen, settings]);
+  }, [isOpen, settings, stopHold]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -91,9 +119,49 @@ export function SettingsModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) {
-    return null;
-  }
+  useEffect(() => {
+    return () => stopHold(true);
+  }, [stopHold]);
+
+  const startHoldToClear = () => {
+    if (historyCount === 0 || isHolding) {
+      return;
+    }
+    setClearedNotice(false);
+    setIsHolding(true);
+    holdStartRef.current = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - holdStartRef.current;
+      const ratio = Math.min(1, elapsed / HOLD_DURATION_MS);
+      setHoldProgress(ratio);
+
+      if (ratio >= 1) {
+        stopHold(false);
+        setHoldProgress(0);
+        onClearHistory();
+        setClearedNotice(true);
+        return;
+      }
+      holdRafRef.current = window.requestAnimationFrame(step);
+    };
+
+    holdRafRef.current = window.requestAnimationFrame(step);
+  };
+
+  const handleHoldKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+      event.preventDefault();
+      startHoldToClear();
+    }
+  };
+
+  const handleHoldKeyUp = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      stopHold(true);
+    }
+  };
 
   const handleTestConnection = async () => {
     setTestState({ kind: 'testing' });
@@ -126,230 +194,254 @@ export function SettingsModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-modal-title"
-        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-5 shadow-xl sm:rounded-2xl sm:p-6"
-      >
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 id="settings-modal-title" className="text-lg font-bold text-[var(--text-primary)]">
-            Pengaturan Aplikasi
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup Pengaturan"
-            className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="settings-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
+          exit={{ opacity: 0, transition: { duration: 0.15, ease: 'easeIn' } }}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              onClose();
+            }
+          }}
+        >
+          <motion.div
+            key="settings-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-modal-title"
+            initial={{ opacity: 0, y: 28, scale: 0.94 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              transition: { type: 'spring', stiffness: 420, damping: 24, mass: 0.85 },
+            }}
+            exit={{
+              opacity: 0,
+              y: 16,
+              scale: 0.96,
+              transition: { duration: 0.15, ease: 'easeIn' },
+            }}
+            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-5 shadow-xl sm:rounded-2xl sm:p-6"
           >
-            <CloseIcon className="h-5 w-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="settings-backend-url"
-              className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
-            >
-              Backend Base URL
-            </label>
-            <input
-              ref={urlInputRef}
-              id="settings-backend-url"
-              type="url"
-              inputMode="url"
-              spellCheck={false}
-              placeholder="https://contoh-tunnel.trycloudflare.com"
-              value={backendUrl}
-              onChange={(e) => {
-                setBackendUrl(e.target.value);
-                setTestState({ kind: 'idle' });
-              }}
-              className="min-h-[46px] w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 font-mono-tabular text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
-            />
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Tempel URL tunnel Google Colab terbaru (tanpa garis miring di akhir) atau alamat server lokal seperti{' '}
-              <span className="font-mono-tabular">http://127.0.0.1:8000</span>.
-            </p>
-          </div>
-
-          <div>
-            <label
-              htmlFor="settings-api-key"
-              className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
-            >
-              API Key (Opsional)
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="settings-api-key"
-                type={showApiKey ? 'text' : 'password'}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Kosongkan jika backend tidak memakai X-API-Key"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                className="min-h-[46px] min-w-0 flex-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 font-mono-tabular text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
-              />
-              <button
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 id="settings-modal-title" className="text-lg font-bold text-[var(--text-primary)]">
+                Pengaturan Aplikasi
+              </h2>
+              <motion.button
+                whileTap={{ scale: 0.94 }}
                 type="button"
-                onClick={() => setShowApiKey((prev) => !prev)}
-                className="min-h-[46px] shrink-0 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-ground)]"
+                onClick={onClose}
+                aria-label="Tutup Pengaturan"
+                className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
               >
-                {showApiKey ? 'Sembunyikan' : 'Lihat'}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() => void handleTestConnection()}
-              disabled={testState.kind === 'testing'}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-ground)] disabled:opacity-60"
-            >
-              <RefreshIcon className="h-4 w-4" />
-              <span>{testState.kind === 'testing' ? 'Menguji koneksi...' : 'Tes Koneksi'}</span>
-            </button>
-
-            {testState.kind === 'ok' && (
-              <div
-                role="status"
-                className="flex items-start gap-2 rounded-lg border border-[var(--status-ok-fg)] bg-[var(--status-ok-bg)] p-3 text-xs font-semibold text-[var(--status-ok-fg)]"
-              >
-                <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{testState.message}</span>
-              </div>
-            )}
-
-            {testState.kind === 'error' && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-lg border border-[var(--status-err-fg)] bg-[var(--status-err-bg)] p-3 text-xs font-semibold text-[var(--status-err-fg)]"
-              >
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{testState.message}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="settings-default-mode"
-                className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
-              >
-                Mode Bawaan
-              </label>
-              <select
-                id="settings-default-mode"
-                value={defaultMode}
-                onChange={(e) => setDefaultMode(e.target.value as MediaMode)}
-                className="min-h-[46px] w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
-              >
-                {MODE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                <CloseIcon className="h-5 w-5" />
+              </motion.button>
             </div>
 
-            <div>
-              <label
-                htmlFor="settings-default-quality"
-                className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
-              >
-                Kualitas Bawaan
-              </label>
-              <select
-                id="settings-default-quality"
-                value={defaultQuality}
-                onChange={(e) => setDefaultQuality(e.target.value as DefaultQuality)}
-                className="min-h-[46px] w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
-              >
-                {QUALITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  Riwayat Unduhan Lokal
-                </p>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {historyCount === 0
-                    ? 'Tidak ada riwayat tersimpan di perangkat ini.'
-                    : `${historyCount} entri tersimpan di localStorage browser.`}
+                <label
+                  htmlFor="settings-backend-url"
+                  className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
+                >
+                  Backend Base URL
+                </label>
+                <input
+                  ref={urlInputRef}
+                  id="settings-backend-url"
+                  type="url"
+                  inputMode="url"
+                  spellCheck={false}
+                  placeholder="https://contoh-tunnel.trycloudflare.com"
+                  value={backendUrl}
+                  onChange={(e) => {
+                    setBackendUrl(e.target.value);
+                    setTestState({ kind: 'idle' });
+                  }}
+                  className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 font-mono-tabular text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+                />
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Tempel URL tunnel Google Colab terbaru (tanpa garis miring di akhir) atau alamat server lokal seperti{' '}
+                  <span className="font-mono-tabular">http://127.0.0.1:8000</span>.
                 </p>
               </div>
 
-              {!confirmClear ? (
-                <button
-                  type="button"
-                  disabled={historyCount === 0}
-                  onClick={() => setConfirmClear(true)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--status-err-fg)] px-3 text-xs font-bold text-[var(--status-err-fg)] hover:bg-[var(--status-err-bg)] disabled:opacity-45"
+              <div>
+                <label
+                  htmlFor="settings-api-key"
+                  className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
                 >
-                  <TrashIcon className="h-4 w-4" />
-                  <span>Bersihkan Riwayat</span>
-                </button>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <button
+                  API Key (Opsional)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="settings-api-key"
+                    type={showApiKey ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Kosongkan jika backend tidak memakai X-API-Key"
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    className="min-h-[46px] min-w-0 flex-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 font-mono-tabular text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+                  />
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
                     type="button"
-                    onClick={() => {
-                      onClearHistory();
-                      setConfirmClear(false);
-                    }}
-                    className="min-h-[44px] rounded-lg bg-[var(--status-err-fg)] px-3 text-xs font-bold text-[var(--status-err-bg)] hover:opacity-90"
+                    onClick={() => setShowApiKey((prev) => !prev)}
+                    className="min-h-[46px] shrink-0 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-ground)]"
                   >
-                    Ya, Hapus Semua
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClear(false)}
-                    className="min-h-[44px] rounded-lg border border-[var(--border-default)] px-3 text-xs font-semibold text-[var(--text-primary)]"
-                  >
-                    Batal
-                  </button>
+                    {showApiKey ? 'Sembunyikan' : 'Lihat'}
+                  </motion.button>
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
 
-          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[46px] rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="min-h-[46px] rounded-lg bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
-            >
-              Simpan Pengaturan
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+              <div className="space-y-2">
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  type="button"
+                  onClick={() => void handleTestConnection()}
+                  disabled={testState.kind === 'testing'}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-ground)] disabled:opacity-60"
+                >
+                  <RefreshIcon className="h-4 w-4" />
+                  <span>{testState.kind === 'testing' ? 'Menguji koneksi...' : 'Tes Koneksi'}</span>
+                </motion.button>
+
+                {testState.kind === 'ok' && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2 rounded-xl border border-[var(--status-ok-fg)] bg-[var(--status-ok-bg)] p-3 text-xs font-semibold text-[var(--status-ok-fg)]"
+                  >
+                    <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{testState.message}</span>
+                  </div>
+                )}
+
+                {testState.kind === 'error' && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-[var(--status-err-fg)] bg-[var(--status-err-bg)] p-3 text-xs font-semibold text-[var(--status-err-fg)]"
+                  >
+                    <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{testState.message}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="settings-default-mode"
+                    className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
+                  >
+                    Mode Bawaan
+                  </label>
+                  <select
+                    id="settings-default-mode"
+                    value={defaultMode}
+                    onChange={(e) => setDefaultMode(e.target.value as MediaMode)}
+                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                  >
+                    {MODE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="settings-default-quality"
+                    className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
+                  >
+                    Kualitas Bawaan
+                  </label>
+                  <select
+                    id="settings-default-quality"
+                    value={defaultQuality}
+                    onChange={(e) => setDefaultQuality(e.target.value as DefaultQuality)}
+                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                  >
+                    {QUALITY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      Riwayat Unduhan Lokal
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {clearedNotice
+                        ? 'Semua riwayat lokal telah dibersihkan.'
+                        : historyCount === 0
+                          ? 'Tidak ada riwayat tersimpan di perangkat ini.'
+                          : `${historyCount} entri tersimpan. Tahan 1.2 detik untuk menghapus.`}
+                    </p>
+                  </div>
+
+                  <motion.button
+                    whileTap={{ scale: historyCount === 0 ? 1 : 0.96 }}
+                    type="button"
+                    disabled={historyCount === 0}
+                    onPointerDown={startHoldToClear}
+                    onPointerUp={() => stopHold(true)}
+                    onPointerLeave={() => stopHold(true)}
+                    onPointerCancel={() => stopHold(true)}
+                    onKeyDown={handleHoldKeyDown}
+                    onKeyUp={handleHoldKeyUp}
+                    aria-label="Tahan 1,2 detik untuk membersihkan semua riwayat"
+                    className="relative inline-flex min-h-[44px] select-none items-center gap-1.5 overflow-hidden rounded-xl border border-[var(--status-err-fg)] bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--status-err-fg)] disabled:opacity-45"
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        transform: `scaleX(${holdProgress})`,
+                        transition: isHolding ? 'none' : 'transform 200ms ease-out',
+                      }}
+                      className="pointer-events-none absolute inset-0 origin-left bg-[var(--status-err-bg)]"
+                    />
+                    <TrashIcon className="relative z-[1] h-4 w-4" />
+                    <span className="relative z-[1]">
+                      {isHolding ? 'Tahan terus...' : 'Tahan untuk Bersihkan'}
+                    </span>
+                  </motion.button>
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  type="button"
+                  onClick={onClose}
+                  className="min-h-[46px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  Batal
+                </motion.button>
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  type="submit"
+                  className="min-h-[46px] rounded-xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+                >
+                  Simpan Pengaturan
+                </motion.button>
+              </div>
+            </form>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

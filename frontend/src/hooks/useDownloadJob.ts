@@ -3,15 +3,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
   downloadJobFile,
+  getDirectFileDownloadUrl,
   getJobStatus,
+  hasConfiguredApiKey,
   startDownload,
   triggerBrowserDownload,
+  triggerNativeBrowserDownload,
 } from '../services/apiClient';
 import type { AudioFormat, JobStatus, MediaMode } from '../types/api';
 
 const POLL_INTERVAL_MS = 1500;
 
-export type ActiveJobPhase = 'idle' | JobStatus | 'saving';
+export type ActiveJobPhase = 'idle' | JobStatus | 'downloading_to_device';
 
 export interface ActiveJobState {
   phase: ActiveJobPhase;
@@ -22,6 +25,8 @@ export interface ActiveJobState {
   filesize: number | null;
   error: string | null;
   title: string | null;
+  fileDownloadUrl: string | null;
+  usesApiKey: boolean;
 }
 
 export interface StartJobParams {
@@ -52,6 +57,8 @@ const INITIAL_STATE: ActiveJobState = {
   filesize: null,
   error: null,
   title: null,
+  fileDownloadUrl: null,
+  usesApiKey: false,
 };
 
 export function useDownloadJob(
@@ -91,6 +98,7 @@ export function useDownloadJob(
       clearPollTimer();
       const token = runTokenRef.current + 1;
       runTokenRef.current = token;
+      const usesApiKey = hasConfiguredApiKey();
 
       setJob({
         phase: 'inspecting',
@@ -101,6 +109,8 @@ export function useDownloadJob(
         filesize: null,
         error: null,
         title: params.title,
+        fileDownloadUrl: null,
+        usesApiKey,
       });
 
       try {
@@ -143,18 +153,60 @@ export function useDownloadJob(
             }
 
             if (statusData.status === 'ready') {
+              const fallbackName = statusData.filename || `${params.title}.mp4`;
+
+              if (!usesApiKey) {
+                const directUrl = getDirectFileDownloadUrl(created.job_id);
+                triggerNativeBrowserDownload(directUrl, statusData.filename || undefined);
+
+                setJob((prev) => ({
+                  ...prev,
+                  phase: 'ready',
+                  progress: 100,
+                  speed: null,
+                  filename: fallbackName,
+                  filesize: statusData.filesize,
+                  fileDownloadUrl: directUrl,
+                  usesApiKey: false,
+                  error: null,
+                }));
+
+                onCompletedRef.current({
+                  url: params.url,
+                  title: params.title,
+                  platform: params.platform,
+                  formatLabel: params.formatLabel,
+                  filename: fallbackName,
+                  filesize: statusData.filesize,
+                });
+                return;
+              }
+
               setJob((prev) => ({
                 ...prev,
-                phase: 'saving',
-                progress: 100,
+                phase: 'downloading_to_device',
+                progress: 0,
                 speed: null,
                 filename: statusData.filename,
                 filesize: statusData.filesize,
+                fileDownloadUrl: null,
+                usesApiKey: true,
               }));
 
               const { blob, filename } = await downloadJobFile(
                 created.job_id,
-                statusData.filename || `${params.title}.mp4`,
+                fallbackName,
+                ({ percent, loaded, total }) => {
+                  if (runTokenRef.current !== token) {
+                    return;
+                  }
+                  setJob((prev) => ({
+                    ...prev,
+                    phase: 'downloading_to_device',
+                    progress: percent ?? prev.progress,
+                    filesize: total ?? prev.filesize ?? loaded,
+                  }));
+                },
               );
 
               if (runTokenRef.current !== token) {
@@ -171,6 +223,8 @@ export function useDownloadJob(
                 speed: null,
                 filename,
                 filesize: finalSize,
+                fileDownloadUrl: null,
+                usesApiKey: true,
                 error: null,
               }));
 
@@ -240,7 +294,7 @@ export function useDownloadJob(
     job.phase === 'inspecting' ||
     job.phase === 'downloading' ||
     job.phase === 'processing' ||
-    job.phase === 'saving';
+    job.phase === 'downloading_to_device';
 
   return {
     job,
