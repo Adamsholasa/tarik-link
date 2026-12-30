@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Universal Link Downloader">
+  <rect width="128" height="128" rx="28" fill="#181715" />
+  <path d="M64 28v44m0 0l-18-18m18 18l18-18" fill="none" stroke="#F5F2EB" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M32 88h64" fill="none" stroke="#EA580C" stroke-width="10" stroke-linecap="round" />
+</svg>

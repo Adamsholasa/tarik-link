@@ -1,0 +1,189 @@
+import { useState } from 'react';
+
+import type { FormatOption, InspectResponse } from '../types/api';
+import { formatDuration, formatFilesize } from '../utils/formatters';
+import { CheckIcon, DownloadIcon } from './Icons';
+
+interface PreviewCardProps {
+  preview: InspectResponse;
+  selectedFormatId: string;
+  noWatermark: boolean;
+  isDownloading: boolean;
+  onSelectFormat: (formatId: string) => void;
+  onToggleNoWatermark: (next: boolean) => void;
+  onStartDownload: () => void;
+}
+
+export function PreviewCard({
+  preview,
+  selectedFormatId,
+  noWatermark,
+  isDownloading,
+  onSelectFormat,
+  onToggleNoWatermark,
+  onStartDownload,
+}: PreviewCardProps) {
+  const [thumbFailed, setThumbFailed] = useState(false);
+
+  const durationText = formatDuration(preview.duration);
+  const isTikTok = preview.platform.toLowerCase().includes('tiktok');
+  const selectedFormat: FormatOption | undefined =
+    preview.formats.find((f) => f.format_id === selectedFormatId) ?? preview.formats[0];
+
+  return (
+    <section
+      aria-labelledby="preview-heading"
+      className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 sm:p-5"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="preview-heading" className="text-sm font-bold text-[var(--text-secondary)]">
+          Pratinjau Media
+        </h2>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <span className="rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[var(--text-primary)]">
+            {preview.platform}
+          </span>
+          {durationText && (
+            <span className="rounded-md border border-[var(--border-soft)] bg-[var(--bg-ground)] px-2.5 py-1 font-mono-tabular text-[var(--text-primary)]">
+              {durationText}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_1fr] sm:items-start">
+        <div className="aspect-video w-full overflow-hidden rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] sm:aspect-[4/3]">
+          {preview.thumbnail && !thumbFailed ? (
+            <img
+              src={preview.thumbnail}
+              alt={`Thumbnail ${preview.title}`}
+              width={400}
+              height={300}
+              onError={() => setThumbFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center px-3 text-center text-xs font-medium text-[var(--text-secondary)]">
+              Thumbnail tidak tersedia
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-2">
+          <h3 className="break-words text-base font-bold leading-snug text-[var(--text-primary)] sm:text-lg">
+            {preview.title}
+          </h3>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Tipe terdeteksi: <strong className="text-[var(--text-primary)]">{preview.type}</strong> · Engine:{' '}
+            <span className="font-mono-tabular">{preview.engine}</span>
+          </p>
+        </div>
+      </div>
+
+      {isTikTok && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3">
+          <div className="min-w-0">
+            <span id="tiktok-watermark-label" className="block text-sm font-semibold text-[var(--text-primary)]">
+              Tanpa Watermark (TikTok)
+            </span>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {noWatermark
+                ? 'Aktif: mengunduh stream bersih tanpa watermark bawaan TikTok.'
+                : 'Nonaktif: memakai format video standar sesuai pilihan resolusi.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={noWatermark}
+            aria-labelledby="tiktok-watermark-label"
+            disabled={isDownloading}
+            onClick={() => onToggleNoWatermark(!noWatermark)}
+            className={`relative inline-flex h-[44px] w-[60px] shrink-0 items-center rounded-lg border p-1 transition-colors disabled:opacity-60 ${
+              noWatermark
+                ? 'border-[var(--accent)] bg-[var(--accent)]'
+                : 'border-[var(--border-default)] bg-[var(--bg-subtle)]'
+            }`}
+          >
+            <span
+              className={`block h-7 w-7 rounded-md bg-[var(--bg-surface)] transition-transform ${
+                noWatermark ? 'translate-x-5' : 'translate-x-0'
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      )}
+
+      <div className="mt-4">
+        <span
+          id="format-picker-label"
+          className="mb-2 block text-sm font-semibold text-[var(--text-primary)]"
+        >
+          Pilih Kualitas / Format
+        </span>
+
+        {preview.formats.length === 0 ? (
+          <p className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3 text-sm text-[var(--text-secondary)]">
+            Tidak ada daftar format terpisah. Unduhan akan memakai kualitas terbaik yang tersedia.
+          </p>
+        ) : (
+          <div
+            role="radiogroup"
+            aria-labelledby="format-picker-label"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            {preview.formats.map((opt) => {
+              const isSelected = selectedFormat?.format_id === opt.format_id;
+              const sizeText = formatFilesize(opt.filesize ?? opt.filesize_approx);
+              return (
+                <button
+                  key={opt.format_id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  disabled={isDownloading}
+                  onClick={() => onSelectFormat(opt.format_id)}
+                  className={`flex min-h-[48px] items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left transition-colors disabled:opacity-60 ${
+                    isSelected
+                      ? 'border-[var(--accent)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                      : 'border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-default)]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">{opt.label}</span>
+                    <span className="block text-xs text-[var(--text-secondary)]">
+                      {opt.ext.toUpperCase()}
+                      {opt.resolution ? ` · ${opt.resolution}` : ''}
+                      {sizeText ? ` · ~${sizeText}` : ''}
+                    </span>
+                  </div>
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
+                      isSelected
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                        : 'border-[var(--border-default)] bg-transparent'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {isSelected && <CheckIcon className="h-3.5 w-3.5" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={onStartDownload}
+        disabled={isDownloading}
+        className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-5 text-base font-bold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] active:scale-[0.99] disabled:opacity-50"
+      >
+        <DownloadIcon className="h-5 w-5" />
+        <span>{isDownloading ? 'Sedang memproses unduhan...' : 'Unduh Sekarang'}</span>
+      </button>
+    </section>
+  );
+}

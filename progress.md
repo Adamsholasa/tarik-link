@@ -1,0 +1,64 @@
+# PROGRESS.md — Universal Link Downloader
+
+Status proyek: **MVP siap uji & deploy (Milestone 1–5 selesai di kode; tinggal uji Colab/Android & deploy frontend)**\
+Acuan utama: `PRD.md` · Aturan kerja: `AGENTS.md`
+
+## Checklist Milestone MVP
+
+### 1. Setup Backend Inti (`backend/`)
+
+* \[x\] Inisialisasi struktur folder & `requirements.txt`
+* \[x\] `config.py` (env vars: `TEMP_DIR`, `MAX_FILE_MB`, `JOB_TTL_SEC`, `ALLOWED_ORIGINS`, `API_KEY`)
+* \[x\] `schemas.py` & `routers/health.py` (`GET /api/health`)
+* \[x\] `services/url_router.py` (validasi anti-SSRF + deteksi engine otomatis)
+* \[x\] `services/ytdlp_service.py` (inspect JSON + download + merge `FFmpeg` + konversi MP3/M4A)
+* \[x\] `services/job_manager.py` (background job, progress state, auto-cleanup TTL 10 menit)
+* \[x\] `routers/downloader.py` (`/inspect`, `/download`, `/status/{job_id}`, `/file/{job_id}`)
+* \[x\] `utils/sanitize.py` (sanitasi nama file untuk header download)
+
+### 2. Runner Google Colab (`colab/`)
+
+* \[x\] `colab/run_backend_colab.ipynb` (install deps, cek `ffmpeg`, jalankan `uvicorn` + `cloudflared`)
+* \[x\] `colab/README.md` (panduan singkat nyalakan server & salin URL tunnel)
+* \[ \] Uji end-to-end dengan 1 link TikTok & 1 link YouTube publik
+
+### 3. Setup Frontend PWA (`frontend/`)
+
+* \[x\] Inisialisasi React + Vite + Tailwind CSS + `vite-plugin-pwa`
+* \[x\] `types/api.ts`, `services/apiClient.ts`, dan `services/historyStore.ts`
+* \[x\] Komponen inti: `Header`, `UrlInputCard`, `PreviewCard`, `JobProgress`, `SettingsModal`, `HistoryList`
+* \[x\] Hook `useDownloadJob.ts` (polling status & trigger unduh file)
+* \[ \] Uji ganti `Backend Base URL` dari `SettingsModal` ke URL tunnel Colab
+
+### 4. Engine Tambahan (P1)
+
+* \[x\] `services/direct_service.py` (streaming file langsung `.mp4`, `.mp3`, `.pdf`, `.zip`, `.apk`)
+* \[x\] `services/gallery_service.py` (gambar/carousel IG, X, Pinterest + zip bundler jika multi-file)
+
+### 5. Aktivasi PWA & Pengujian Akhir MVP
+
+* \[x\] Konfigurasi `manifest` + ikon (`icon-192.png`, `icon-512.png`) + `share_target` Android
+* \[x\] Hook `useShareTarget.ts` untuk menangkap URL dari menu *Share* Android
+* \[x\] Cek keamanan dasar (tolak URL localhost/IP privat, file `/tmp/downloads/` terhapus otomatis)
+* \[ \] `npm run build` bersih & deploy frontend ke Vercel / Cloudflare Pages / GitHub Pages *(build sudah bersih, tinggal deploy manual)*
+
+## Log Progres
+
+* **2026-12-30** — Draft `PRD.md`, `AGENTS.md`, dan `PROGRESS.md` selesai disusun. Arsitektur dikunci ke Frontend PWA + Backend FastAPI + Runner Google Colab (siap pindah ke Docker/VPS kapan saja).
+* **2026-12-30** — Milestone 1 (Backend Inti) beres! Struktur `backend/` sudah lengkap (`config.py`, `schemas.py`, `sanitize.py`, `url_router.py`, `ytdlp_service.py`, `job_manager.py`, router `health` & `downloader`, plus `main.py`). Sudah lolos cek sintaks, import, `GET /api/health` (`yt-dlp 2026.12.12`, `ffmpeg` terdeteksi), proteksi anti-SSRF HTTP 400 (`127.0.0.1`, `169.254.169.254`, IP privat/loopback, skema non-http), opsional `X-API-Key`, dan auto-cleanup folder unduhan pasca-streaming maupun lewat TTL.
+* **2026-12-30** — Milestone 2 (Runner Google Colab) rampung! Notebook idempoten `colab/run_backend_colab.ipynb` (7 sel kode: konfigurasi env/sumber git atau upload zip, cek `ffmpeg`, install deps + upgrade `yt-dlp`, start `uvicorn` + polling `/api/health`, `cloudflared` Quick Tunnel, smoke test opsional, dan sel stop/cleanup), panduan `colab/README.md`, serta `backend/Dockerfile` siap VPS sudah dibuat. Validasi JSON nbformat v4.5, `ast.parse` semua sel Python, dan cek tanpa hardcoded URL/token lolos bersih. Tinggal uji manual end-to-end di Google Colab dengan link TikTok & YouTube publik.
+* **2026-12-30** — Milestone 3 (Frontend PWA) beres! Proyek React + TypeScript + Vite + Tailwind CSS v4 + `vite-plugin-pwa` (sudah termasuk `share_target` di manifest) berdiri di `frontend/`. Tipe `src/types/api.ts` cocok 100% dengan `backend/app/schemas.py`; seluruh komunikasi backend lewat `src/services/apiClient.ts`; setting dinamis (`backendUrl`, `apiKey`, kualitas/mode bawaan, tema terang/gelap) & riwayat lokal lewat `src/services/historyStore.ts`; polling progres 1.5 detik & simpan file lewat `src/hooks/useDownloadJob.ts`; plus semua komponen UI mobile-first (`Header`, `UrlInputCard`, `PreviewCard` dengan toggle No Watermark TikTok, `JobProgress`, `HistoryList`, `SettingsModal` + banner Offline). `npm run typecheck` dan `npm run build` lolos bersih tanpa error maupun URL tunnel hardcoded.
+* **2026-12-30** — Milestone 4 (Engine Tambahan) beres! `backend/app/services/direct_service.py` (inspect `HEAD`/Range fallback + chunked streaming hemat RAM + cek `MAX_FILE_MB` + re-validasi anti-SSRF di setiap redirect) dan `backend/app/services/gallery_service.py` (`gallery-dl` list-arg tanpa `shell=True`, 1 file langsung atau multi-file dibungkus `.zip` aman tanpa path traversal + hapus folder mentah) sudah disambungkan penuh ke `job_manager.py` dan `routers/downloader.py` menggantikan respons `501`. `py_compile`, uji regresi Milestone 1, dan uji otomatis Milestone 4 (unit + end-to-end API + auto-cleanup folder job) semuanya lolos hijau.
+* **2026-12-30** — Milestone 5 (Aktivasi PWA & Finishing MVP) tuntas! Ikon `icon-192.png` dan `icon-512.png` sudah digenerate seragam dari `icon.svg`, terdaftar di `vite.config.ts` (`any` & `maskable`) plus `apple-touch-icon` di `index.html`. Hook `useShareTarget.ts` sudah tersambung ke `App.tsx` untuk mengekstrak URL dari share sheet Android (termasuk teks campur), auto-inspect jika backend `Online`, dan membersihkan query param URL. Root repo juga dirapikan dengan `.gitignore`, `frontend/.env.example`, dan `README.md`. `npm run typecheck`, `npm run build`, pengecekan `dist/manifest.webmanifest`, serta `py_compile` & regresi backend semuanya lolos bersih!
+
+## Catatan & Kendala yang Diantisipasi
+
+* **URL Tunnel Colab berubah tiap restart:** Wajib isi/update lewat `SettingsModal` di PWA tanpa *re-deploy* frontend.
+* **IP Datacenter Colab & YouTube:** Jika YouTube memicu cek bot saat testing, catat link yang gagal; fitur upload `cookies.txt` disiapkan untuk fase v1.1 (setelah MVP beres).
+* **Idle timeout Colab:** Dipakai untuk development & pemakaian pribadi dulu; kalau nanti butuh online 24/7, tinggal pindahkan folder `backend/` ke VPS/Docker (`backend/Dockerfile`).
+
+## Langkah Berikutnya
+
+1. Deploy `frontend/` ke Vercel atau Cloudflare Pages (Root Directory `frontend`, build `npm run build`, output `dist`).
+2. Jalankan `colab/run_backend_colab.ipynb` di Google Colab (tambahkan domain deploy ke `ALLOWED_ORIGINS`), salin URL `https://*.trycloudflare.com` ke **Pengaturan** PWA.
+3. Uji end-to-end link TikTok/YouTube serta install PWA & *Share Target* di Android Chrome.
