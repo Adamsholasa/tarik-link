@@ -10,7 +10,14 @@ import {
   triggerBrowserDownload,
   triggerNativeBrowserDownload,
 } from '../services/apiClient';
-import type { AudioFormat, JobStatus, MediaMode } from '../types/api';
+import type {
+  AudioBitrate,
+  AudioFormat,
+  DeliveryMode,
+  FilenameStyle,
+  JobStatus,
+  MediaMode,
+} from '../types/api';
 
 const POLL_INTERVAL_MS = 1500;
 
@@ -19,6 +26,7 @@ export type ActiveJobPhase = 'idle' | JobStatus | 'downloading_to_device';
 export interface ActiveJobState {
   phase: ActiveJobPhase;
   jobId: string | null;
+  delivery: DeliveryMode | null;
   progress: number;
   speed: string | null;
   filename: string | null;
@@ -26,6 +34,7 @@ export interface ActiveJobState {
   error: string | null;
   title: string | null;
   fileDownloadUrl: string | null;
+  directUrl: string | null;
   usesApiKey: boolean;
 }
 
@@ -34,6 +43,9 @@ export interface StartJobParams {
   mode: MediaMode;
   formatId: string | null;
   audioFormat: AudioFormat | null;
+  audioBitrate: AudioBitrate;
+  filenameStyle: FilenameStyle;
+  forceProxy: boolean;
   title: string;
   platform: string;
   formatLabel: string;
@@ -51,6 +63,7 @@ export interface CompletedDownloadRecord {
 const INITIAL_STATE: ActiveJobState = {
   phase: 'idle',
   jobId: null,
+  delivery: null,
   progress: 0,
   speed: null,
   filename: null,
@@ -58,6 +71,7 @@ const INITIAL_STATE: ActiveJobState = {
   error: null,
   title: null,
   fileDownloadUrl: null,
+  directUrl: null,
   usesApiKey: false,
 };
 
@@ -67,6 +81,7 @@ export function useDownloadJob(
   const [job, setJob] = useState<ActiveJobState>(INITIAL_STATE);
   const timerRef = useRef<number | null>(null);
   const runTokenRef = useRef(0);
+  const lastParamsRef = useRef<StartJobParams | null>(null);
   const onCompletedRef = useRef(onCompleted);
 
   useEffect(() => {
@@ -98,11 +113,13 @@ export function useDownloadJob(
       clearPollTimer();
       const token = runTokenRef.current + 1;
       runTokenRef.current = token;
+      lastParamsRef.current = params;
       const usesApiKey = hasConfiguredApiKey();
 
       setJob({
         phase: 'inspecting',
         jobId: null,
+        delivery: null,
         progress: 0,
         speed: null,
         filename: null,
@@ -110,6 +127,7 @@ export function useDownloadJob(
         error: null,
         title: params.title,
         fileDownloadUrl: null,
+        directUrl: null,
         usesApiKey,
       });
 
@@ -119,15 +137,58 @@ export function useDownloadJob(
           mode: params.mode,
           format_id: params.formatId,
           audio_format: params.audioFormat,
+          audio_bitrate: params.audioBitrate,
+          filename_style: params.filenameStyle,
+          force_proxy: params.forceProxy,
         });
 
         if (runTokenRef.current !== token) {
           return;
         }
 
+        if (created.delivery === 'redirect' && created.direct_url) {
+          const redirectName = created.filename || `${params.title}.mp4`;
+          triggerNativeBrowserDownload(created.direct_url, redirectName, { newTab: true });
+
+          setJob({
+            phase: 'ready',
+            jobId: null,
+            delivery: 'redirect',
+            progress: 100,
+            speed: null,
+            filename: redirectName,
+            filesize: null,
+            error: null,
+            title: params.title,
+            fileDownloadUrl: null,
+            directUrl: created.direct_url,
+            usesApiKey,
+          });
+
+          onCompletedRef.current({
+            url: params.url,
+            title: params.title,
+            platform: params.platform,
+            formatLabel: params.formatLabel,
+            filename: redirectName,
+            filesize: null,
+          });
+          return;
+        }
+
+        if (!created.job_id) {
+          throw new ApiError(
+            'Respons server tidak memuat job_id atau direct_url.',
+            null,
+            'SERVER',
+          );
+        }
+
+        const activeJobId = created.job_id;
         setJob((prev) => ({
           ...prev,
-          jobId: created.job_id,
+          jobId: activeJobId,
+          delivery: 'job',
           phase: created.status,
         }));
 
@@ -136,7 +197,7 @@ export function useDownloadJob(
             return;
           }
           try {
-            const statusData = await getJobStatus(created.job_id);
+            const statusData = await getJobStatus(activeJobId);
             if (runTokenRef.current !== token) {
               return;
             }
@@ -156,17 +217,19 @@ export function useDownloadJob(
               const fallbackName = statusData.filename || `${params.title}.mp4`;
 
               if (!usesApiKey) {
-                const directUrl = getDirectFileDownloadUrl(created.job_id);
+                const directUrl = getDirectFileDownloadUrl(activeJobId);
                 triggerNativeBrowserDownload(directUrl, statusData.filename || undefined);
 
                 setJob((prev) => ({
                   ...prev,
                   phase: 'ready',
+                  delivery: 'job',
                   progress: 100,
                   speed: null,
                   filename: fallbackName,
                   filesize: statusData.filesize,
                   fileDownloadUrl: directUrl,
+                  directUrl: null,
                   usesApiKey: false,
                   error: null,
                 }));
@@ -185,16 +248,18 @@ export function useDownloadJob(
               setJob((prev) => ({
                 ...prev,
                 phase: 'downloading_to_device',
+                delivery: 'job',
                 progress: 0,
                 speed: null,
                 filename: statusData.filename,
                 filesize: statusData.filesize,
                 fileDownloadUrl: null,
+                directUrl: null,
                 usesApiKey: true,
               }));
 
               const { blob, filename } = await downloadJobFile(
-                created.job_id,
+                activeJobId,
                 fallbackName,
                 ({ percent, loaded, total }) => {
                   if (runTokenRef.current !== token) {
@@ -219,11 +284,13 @@ export function useDownloadJob(
               setJob((prev) => ({
                 ...prev,
                 phase: 'ready',
+                delivery: 'job',
                 progress: 100,
                 speed: null,
                 filename,
                 filesize: finalSize,
                 fileDownloadUrl: null,
+                directUrl: null,
                 usesApiKey: true,
                 error: null,
               }));
@@ -290,6 +357,17 @@ export function useDownloadJob(
     [clearPollTimer],
   );
 
+  const retryWithProxy = useCallback(() => {
+    const last = lastParamsRef.current;
+    if (!last) {
+      return;
+    }
+    void startJob({
+      ...last,
+      forceProxy: true,
+    });
+  }, [startJob]);
+
   const isBusy =
     job.phase === 'inspecting' ||
     job.phase === 'downloading' ||
@@ -300,6 +378,7 @@ export function useDownloadJob(
     job,
     isBusy,
     startJob,
+    retryWithProxy,
     resetJob,
   };
 }

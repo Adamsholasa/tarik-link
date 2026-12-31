@@ -9,7 +9,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.config import settings
-from app.schemas import AudioFormat, EngineType, JobStatus, MediaMode
+from app.schemas import (
+    AudioBitrate,
+    AudioFormat,
+    EngineType,
+    FilenameStyle,
+    JobStatus,
+    MediaMode,
+)
 from app.services.direct_service import download_direct
 from app.services.gallery_service import download_gallery
 from app.services.ytdlp_service import download_media
@@ -27,6 +34,8 @@ class JobRecord:
     format_id: str | None
     audio_format: AudioFormat | None
     job_dir: Path
+    audio_bitrate: AudioBitrate = "128"
+    filename_style: FilenameStyle = "pretty"
     status: JobStatus = "inspecting"
     progress: float = 0.0
     speed: str | None = None
@@ -95,7 +104,9 @@ class JobManager:
         engine: EngineType,
         mode: MediaMode,
         format_id: str | None = None,
-        audio_format: AudioFormat | None = None,
+        audio_format: AudioFormat | None = "best",
+        audio_bitrate: AudioBitrate = "128",
+        filename_style: FilenameStyle = "pretty",
     ) -> JobRecord:
         self.base_dir.mkdir(parents=True, exist_ok=True)
         job_id = uuid.uuid4().hex
@@ -110,6 +121,8 @@ class JobManager:
             format_id=format_id,
             audio_format=audio_format,
             job_dir=job_dir,
+            audio_bitrate=audio_bitrate,
+            filename_style=filename_style,
             status="inspecting",
         )
         self._jobs[job_id] = record
@@ -201,6 +214,7 @@ class JobManager:
                     record.url,
                     record.job_dir,
                     _on_progress,
+                    filename_style=record.filename_style,
                     max_file_mb=self.max_file_mb,
                 )
             else:
@@ -210,6 +224,8 @@ class JobManager:
                     mode=record.mode,
                     format_id=record.format_id,
                     audio_format=record.audio_format,
+                    audio_bitrate=record.audio_bitrate,
+                    filename_style=record.filename_style,
                     max_file_mb=self.max_file_mb,
                     on_progress=_on_progress,
                 )

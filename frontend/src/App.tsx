@@ -144,9 +144,13 @@ export default function App() {
     setHistory(addHistoryItem(record));
   }, []);
 
-  const { job, isBusy: isDownloading, startJob, resetJob } = useDownloadJob(
-    handleDownloadCompleted,
-  );
+  const {
+    job,
+    isBusy: isDownloading,
+    startJob,
+    retryWithProxy,
+    resetJob,
+  } = useDownloadJob(handleDownloadCompleted);
 
   const handleToggleTheme = (event: MouseEvent<HTMLButtonElement>) => {
     const nextTheme = settings.theme === 'dark' ? 'light' : 'dark';
@@ -209,7 +213,8 @@ export default function App() {
   };
 
   const handleInspect = useCallback(
-    async (overrideUrl?: string) => {
+    async (overrideUrl?: string, options?: { autoDownloadAfter?: boolean }) => {
+      const autoDownloadAfter = options?.autoDownloadAfter ?? false;
       pendingShareInspectRef.current = null;
       const trimmed = (overrideUrl ?? url).trim();
       if (!trimmed) {
@@ -227,6 +232,7 @@ export default function App() {
       }
 
       const requestMode = resolveModeForRequest(activeTab, trimmed);
+      resetJob();
       setIsInspecting(true);
       setInspectError(null);
       setErrorNeedsSettings(false);
@@ -234,11 +240,37 @@ export default function App() {
 
       try {
         const result = await inspectUrl({ url: trimmed, mode: requestMode });
+        const initialFormatId = pickInitialFormatId(result, settings.defaultQuality);
         setPreview(result);
         setInspectedUrl(trimmed);
         setInspectedMode(requestMode);
-        setSelectedFormatId(pickInitialFormatId(result, settings.defaultQuality));
+        setSelectedFormatId(initialFormatId);
         setNoWatermark(true);
+
+        const pickerCount = result.picker_items?.length ?? 0;
+        if (autoDownloadAfter && pickerCount <= 1) {
+          const chosen =
+            result.formats.find((opt) => opt.format_id === initialFormatId) ?? result.formats[0];
+          const isAudioChoice = requestMode === 'audio' || chosen?.type === 'audio';
+          const resolvedAudioFormat: AudioFormat = isAudioChoice
+            ? chosen?.format_id?.startsWith('audio_')
+              ? (chosen.format_id.replace('audio_', '') as AudioFormat)
+              : settings.audioFormat
+            : 'best';
+
+          void startJob({
+            url: trimmed,
+            mode: isAudioChoice ? 'audio' : requestMode,
+            formatId: chosen?.format_id ?? null,
+            audioFormat: resolvedAudioFormat,
+            audioBitrate: settings.audioBitrate,
+            filenameStyle: settings.filenameStyle,
+            forceProxy: settings.forceProxy,
+            title: result.title,
+            platform: result.platform,
+            formatLabel: chosen?.label ?? 'Best Quality',
+          });
+        }
       } catch (err) {
         if (err instanceof ApiError) {
           setInspectError(err.message);
@@ -260,7 +292,17 @@ export default function App() {
         setIsInspecting(false);
       }
     },
-    [activeTab, settings.defaultQuality, url],
+    [
+      activeTab,
+      resetJob,
+      settings.audioBitrate,
+      settings.audioFormat,
+      settings.defaultQuality,
+      settings.filenameStyle,
+      settings.forceProxy,
+      startJob,
+      url,
+    ],
   );
 
   const handleSharedUrl = useCallback((sharedUrl: string) => {
@@ -292,19 +334,28 @@ export default function App() {
     const chosen =
       preview.formats.find((opt) => opt.format_id === selectedFormatId) ?? preview.formats[0];
 
-    let audioFormat: AudioFormat | null = null;
+    let audioFormat: AudioFormat = 'best';
     let downloadMode: MediaMode = inspectedMode;
     let formatId: string | null = chosen?.format_id ?? null;
 
-    if (formatId === 'audio_mp3') {
+    if (formatId === 'audio_best') {
+      audioFormat = 'best';
+      downloadMode = 'audio';
+    } else if (formatId === 'audio_mp3') {
       audioFormat = 'mp3';
       downloadMode = 'audio';
     } else if (formatId === 'audio_m4a') {
       audioFormat = 'm4a';
       downloadMode = 'audio';
-    } else if (chosen?.type === 'audio') {
+    } else if (formatId === 'audio_opus') {
+      audioFormat = 'opus';
       downloadMode = 'audio';
-      audioFormat = chosen.ext === 'm4a' ? 'm4a' : 'mp3';
+    } else if (formatId === 'audio_wav') {
+      audioFormat = 'wav';
+      downloadMode = 'audio';
+    } else if (chosen?.type === 'audio' || downloadMode === 'audio') {
+      downloadMode = 'audio';
+      audioFormat = settings.audioFormat;
     }
 
     const isTikTok = preview.platform.toLowerCase().includes('tiktok');
@@ -317,6 +368,9 @@ export default function App() {
       mode: downloadMode,
       formatId,
       audioFormat,
+      audioBitrate: settings.audioBitrate,
+      filenameStyle: settings.filenameStyle,
+      forceProxy: settings.forceProxy,
       title: preview.title,
       platform: preview.platform,
       formatLabel: chosen?.label ?? 'Best Quality',
@@ -438,6 +492,7 @@ export default function App() {
                 url={url}
                 activeTab={activeTab}
                 isInspecting={isInspecting}
+                isQuickBusy={isDownloading}
                 inspectError={inspectError}
                 errorNeedsSettings={errorNeedsSettings}
                 shakeKey={shakeKey}
@@ -448,6 +503,7 @@ export default function App() {
                 }}
                 onTabChange={setActiveTab}
                 onSubmitInspect={() => void handleInspect()}
+                onQuickDownload={(targetUrl) => void handleInspect(targetUrl, { autoDownloadAfter: true })}
                 onOpenSettings={() => setSettingsOpen(true)}
               />
 
@@ -455,6 +511,7 @@ export default function App() {
                 job={job}
                 onReset={resetJob}
                 onRetry={preview ? handleStartDownload : undefined}
+                onRetryWithProxy={retryWithProxy}
               />
 
               <AnimatePresence mode="wait">

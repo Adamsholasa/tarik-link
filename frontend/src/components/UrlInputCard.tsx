@@ -3,15 +3,15 @@ import { motion } from 'framer-motion';
 
 import type { MediaMode } from '../types/api';
 import { extractFirstHttpUrl } from '../utils/formatters';
-import { AlertIcon, CheckIcon, CloseIcon, PasteIcon, SearchIcon } from './Icons';
+import { AlertIcon, CheckIcon, CloseIcon, DownloadIcon, PasteIcon, SearchIcon } from './Icons';
 import { SpotlightCard } from './MotionPrimitives';
 
-export type QuickTabId = 'auto' | 'video' | 'audio' | 'media';
+export type QuickTabId = 'auto' | 'audio' | 'mute' | 'media';
 
 const QUICK_TABS: ReadonlyArray<{ id: QuickTabId; label: string }> = [
   { id: 'auto', label: 'Otomatis' },
-  { id: 'video', label: 'Video' },
   { id: 'audio', label: 'Audio' },
+  { id: 'mute', label: 'Mute' },
   { id: 'media', label: 'Gambar/File' },
 ];
 
@@ -19,7 +19,10 @@ export function modeToQuickTab(mode: MediaMode): QuickTabId {
   if (mode === 'gallery' || mode === 'direct') {
     return 'media';
   }
-  return mode;
+  if (mode === 'audio' || mode === 'mute') {
+    return mode;
+  }
+  return 'auto';
 }
 
 function isValidHttpUrl(raw: string): boolean {
@@ -42,12 +45,14 @@ interface UrlInputCardProps {
   url: string;
   activeTab: QuickTabId;
   isInspecting: boolean;
+  isQuickBusy: boolean;
   inspectError: string | null;
   errorNeedsSettings: boolean;
   shakeKey: number;
   onUrlChange: (value: string) => void;
   onTabChange: (tab: QuickTabId) => void;
   onSubmitInspect: () => void;
+  onQuickDownload: (targetUrl: string) => void;
   onOpenSettings: () => void;
 }
 
@@ -55,18 +60,21 @@ export function UrlInputCard({
   url,
   activeTab,
   isInspecting,
+  isQuickBusy,
   inspectError,
   errorNeedsSettings,
   shakeKey,
   onUrlChange,
   onTabChange,
   onSubmitInspect,
+  onQuickDownload,
   onOpenSettings,
 }: UrlInputCardProps) {
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const [localShakeKey, setLocalShakeKey] = useState(0);
 
   const hasValidUrl = useMemo(() => isValidHttpUrl(url), [url]);
+  const isLocked = isInspecting || isQuickBusy;
 
   const handlePaste = async () => {
     setPasteNotice(null);
@@ -85,6 +93,32 @@ export function UrlInputCard({
     } catch {
       setPasteNotice('Izin clipboard ditolak. Ketuk kolom tautan lalu tempel manual.');
     }
+  };
+
+  const handlePasteAndDownload = async () => {
+    setPasteNotice(null);
+    let candidate = url.trim();
+
+    if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+      try {
+        const clipText = await navigator.clipboard.readText();
+        const extracted = extractFirstHttpUrl(clipText);
+        if (isValidHttpUrl(extracted)) {
+          candidate = extracted;
+          onUrlChange(extracted);
+        }
+      } catch {
+        // Fallback to existing URL in input if clipboard permission is unavailable.
+      }
+    }
+
+    if (!isValidHttpUrl(candidate)) {
+      setLocalShakeKey((prev) => prev + 1);
+      setPasteNotice('Tempel tautan http/https yang valid terlebih dahulu.');
+      return;
+    }
+
+    onQuickDownload(candidate);
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -144,7 +178,7 @@ export function UrlInputCard({
                   setPasteNotice(null);
                   onUrlChange(e.target.value);
                 }}
-                disabled={isInspecting}
+                disabled={isLocked}
                 className={`min-h-[48px] w-full rounded-xl border bg-[var(--bg-surface)] py-2.5 pl-3.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] disabled:opacity-60 ${
                   hasValidUrl
                     ? 'border-[var(--status-ok-fg)] pr-20'
@@ -168,7 +202,7 @@ export function UrlInputCard({
                   </motion.span>
                 )}
 
-                {url.length > 0 && !isInspecting && (
+                {url.length > 0 && !isLocked && (
                   <motion.button
                     whileTap={{ scale: 0.92 }}
                     type="button"
@@ -187,7 +221,7 @@ export function UrlInputCard({
               transition={{ type: 'spring', stiffness: 500, damping: 28 }}
               type="button"
               onClick={() => void handlePaste()}
-              disabled={isInspecting}
+              disabled={isLocked}
               className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-ground)] disabled:opacity-60"
             >
               <PasteIcon className="h-4 w-4" />
@@ -222,7 +256,7 @@ export function UrlInputCard({
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  disabled={isInspecting}
+                  disabled={isLocked}
                   onClick={() => onTabChange(tab.id)}
                   className={`relative min-h-[44px] rounded-lg px-3 text-sm font-semibold transition-colors disabled:opacity-60 ${
                     selected
@@ -245,16 +279,30 @@ export function UrlInputCard({
           </div>
         </div>
 
-        <motion.button
-          whileTap={{ scale: 0.96 }}
-          transition={{ type: 'spring', stiffness: 500, damping: 28 }}
-          type="submit"
-          disabled={isInspecting}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-base font-bold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
-        >
-          <SearchIcon className="h-5 w-5" />
-          <span>{isInspecting ? 'Menganalisis tautan...' : 'Cek Link'}</span>
-        </motion.button>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1.3fr_1fr]">
+          <motion.button
+            whileTap={{ scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+            type="submit"
+            disabled={isLocked}
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-base font-bold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+          >
+            <SearchIcon className="h-5 w-5" />
+            <span>{isInspecting ? 'Menganalisis...' : 'Cek Link'}</span>
+          </motion.button>
+
+          <motion.button
+            whileTap={{ scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+            type="button"
+            disabled={isLocked}
+            onClick={() => void handlePasteAndDownload()}
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] disabled:opacity-50"
+          >
+            <DownloadIcon className="h-4 w-4" />
+            <span>{isQuickBusy ? 'Memproses...' : 'Paste & Unduh'}</span>
+          </motion.button>
+        </div>
 
         {inspectError && (
           <motion.div

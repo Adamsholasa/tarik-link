@@ -224,10 +224,19 @@ export function getJobStatus(jobId: string): Promise<JobStatusResponse> {
   });
 }
 
-export function triggerNativeBrowserDownload(fileUrl: string, filename?: string): void {
+export function triggerNativeBrowserDownload(
+  fileUrl: string,
+  filename?: string,
+  options?: { newTab?: boolean },
+): void {
   const anchor = document.createElement('a');
   anchor.href = fileUrl;
-  anchor.rel = 'noopener';
+  if (options?.newTab) {
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+  } else {
+    anchor.rel = 'noopener';
+  }
   if (filename) {
     anchor.download = filename;
   }

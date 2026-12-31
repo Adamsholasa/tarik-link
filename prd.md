@@ -52,18 +52,18 @@ Universal Link Downloader adalah aplikasi web progresif (PWA) untuk menganalisis
 ## 5. Struktur Halaman & UI (Mobile-First)
 
 1. **Header Ringkas:** Logo/nama aplikasi, badge status koneksi backend (`Online` / `Offline` + versi `yt-dlp`), dan ikon **Pengaturan**.
-2. **Area Input Utama:** Kolom URL besar dengan tombol **Paste**, tab mode cepat (`Otomatis`, `Video`, `Audio`, `Gambar/File`), dan tombol **Cek Link**.
-3. **Kartu Preview & Pemilih Format:** Thumbnail dengan rasio asli, judul, durasi, badge platform, pilihan resolusi/format (pill/dropdown), dan tombol utama **Unduh Sekarang**.
+2. **Area Input Utama:** Kolom URL besar dengan tombol **Paste**, **Paste & Unduh**, tab mode cepat (`Otomatis`, `Audio`, `Mute`, `Gambar/File`), dukungan parameter `#hash` URL, dan tombol **Cek Link**.
+3. **Kartu Preview & Pemilih Format:** Thumbnail dengan rasio asli, judul, durasi, badge platform, pilihan resolusi/format (termasuk grid **Picker** untuk carousel/slideshow + audio latar & **Unduh Semua .zip**), dan tombol utama **Unduh Sekarang** (dengan fallback proxy server bila redirect CDN diblokir).
 4. **Panel Antrean / Riwayat:** Progress bar tugas aktif dan daftar unduhan sebelumnya dari penyimpanan lokal.
-5. **Modal Pengaturan:** Kolom `Backend Base URL` (disimpan di `localStorage`), preferensi kualitas default, dan tombol bersihkan riwayat.
+5. **Modal Pengaturan:** Kolom `Backend Base URL` (disimpan di `localStorage`), opsional `API Key`, preset ala Cobalt (`Mode`, `Kualitas`, `Audio Format`, `Audio Bitrate`, `Filename Style`, `Force Proxy`), dan tombol bersihkan riwayat.
 
 ## 6. Kontrak API Backend (FastAPI)
 
 | Method & Endpoint | Fungsi | Input Utama | Output Utama |
 | --- | --- | --- | --- |
 | `GET /api/health` | Cek status backend & versi engine | — | `{ status, ytdlp_version, ffmpeg_available }` |
-| `POST /api/inspect` | Analisis URL & ambil daftar format | `{ url, mode }` | `{ platform, title, thumbnail, duration, type, formats[] }` |
-| `POST /api/download` | Buat tugas unduhan di background | `{ url, mode, format_id, audio_format }` | `{ job_id, status }` |
+| `POST /api/inspect` | Analisis URL & ambil daftar format / picker | `{ url, mode }` | `{ platform, title, thumbnail, duration, type, formats[], picker_items[], picker_audio_url? }` |
+| `POST /api/download` | Redirect langsung atau buat tugas unduhan di background | `{ url, mode, format_id, audio_format, audio_bitrate, filename_style, force_proxy }` | `{ delivery, job_id?, status, direct_url?, filename? }` |
 | `GET /api/status/{job_id}` | Polling progres tugas | Path `job_id` | `{ status, progress, speed, filename, error }` |
 | `GET /api/file/{job_id}` | Ambil file hasil unduhan | Path `job_id` | Streaming file (`Content-Disposition: attachment`) |
 

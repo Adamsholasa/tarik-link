@@ -8,18 +8,46 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from app.config import settings
-from app.schemas import AudioFormat, FormatOption, InspectResponse, MediaMode, MediaType
+from app.schemas import (
+    AudioBitrate,
+    AudioFormat,
+    FilenameStyle,
+    FormatOption,
+    InspectResponse,
+    MediaMode,
+    MediaType,
+)
+from app.services.url_router import validate_public_url_async
+from app.utils.sanitize import format_output_filename, sanitize_filename
 
 _SAFE_FORMAT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$")
 _HEIGHT_PRESET_RE = re.compile(r"^(\d{3,4})p$")
 _PERCENT_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)")
 _IGNORED_EXTENSIONS = frozenset({".part", ".ytdl", ".temp", ".tmp"})
+_DISALLOWED_STREAM_PROTOCOLS = (
+    "m3u8",
+    "dash",
+    "ism",
+    "rtmp",
+    "rtsp",
+    "mms",
+    "f4m",
+)
+_LOSSY_AUDIO_FORMATS = frozenset({"mp3", "m4a", "opus"})
+_CONVERTIBLE_AUDIO_FORMATS = frozenset({"mp3", "m4a", "opus", "wav"})
 
 ProgressCallback = Callable[[str, float, str | None], None]
+
+
+@dataclass(frozen=True)
+class RedirectCandidate:
+    direct_url: str
+    filename: str
 
 
 class YtdlpServiceError(RuntimeError):
@@ -103,9 +131,10 @@ def _estimate_size(fmt: dict[str, Any]) -> int | None:
 def _build_format_options(info: dict[str, Any], mode: MediaMode) -> tuple[MediaType, list[FormatOption]]:
     raw_formats = info.get("formats") or []
 
-    # Pick best audio stream size to estimate merged video+audio size.
+    # Pick best audio stream size and ext/codec for estimating and presenting audio options.
     best_audio_size: int | None = None
     best_audio_codec: str | None = None
+    best_audio_ext: str = "m4a"
     for fmt in raw_formats:
         vcodec = fmt.get("vcodec")
         acodec = fmt.get("acodec")
@@ -114,6 +143,8 @@ def _build_format_options(info: dict[str, Any], mode: MediaMode) -> tuple[MediaT
             if size and (best_audio_size is None or size > best_audio_size):
                 best_audio_size = size
                 best_audio_codec = str(acodec)
+                if fmt.get("ext"):
+                    best_audio_ext = str(fmt["ext"])
 
     # Group best stream per distinct video height.
     by_height: dict[int, dict[str, Any]] = {}
@@ -138,23 +169,30 @@ def _build_format_options(info: dict[str, Any], mode: MediaMode) -> tuple[MediaT
 
     has_video = bool(by_height) or (info.get("vcodec") not in (None, "none") and bool(info.get("url")))
     options: list[FormatOption] = []
+    is_mute = mode == "mute"
 
     if mode != "audio" and has_video:
         top_height = max(by_height) if by_height else None
         top_fmt = by_height[top_height]["fmt"] if top_height is not None else info
         top_size = _estimate_size(top_fmt)
-        if top_size and top_fmt.get("acodec") in (None, "none") and best_audio_size:
+        if top_size and not is_mute and top_fmt.get("acodec") in (None, "none") and best_audio_size:
             top_size += best_audio_size
 
         options.append(
             FormatOption(
                 format_id="best",
-                label="Best Quality (Auto)",
+                label="Best Video (Tanpa Audio)" if is_mute else "Best Quality (Auto)",
                 ext="mp4",
                 resolution=f"{top_height}p" if top_height else None,
                 filesize=top_size,
                 vcodec=str(top_fmt.get("vcodec")) if top_fmt.get("vcodec") else None,
-                acodec=str(top_fmt.get("acodec")) if top_fmt.get("acodec") not in (None, "none") else best_audio_codec,
+                acodec="none"
+                if is_mute
+                else (
+                    str(top_fmt.get("acodec"))
+                    if top_fmt.get("acodec") not in (None, "none")
+                    else best_audio_codec
+                ),
                 type="video",
             )
         )
@@ -164,51 +202,76 @@ def _build_format_options(info: dict[str, Any], mode: MediaMode) -> tuple[MediaT
             size = _estimate_size(fmt)
             has_audio = fmt.get("acodec") not in (None, "none")
             approx_total = size
-            if size and not has_audio and best_audio_size:
+            if size and not is_mute and not has_audio and best_audio_size:
                 approx_total = size + best_audio_size
             width = fmt.get("width")
             resolution = f"{width}x{height}" if isinstance(width, int) and width > 0 else f"{height}p"
             options.append(
                 FormatOption(
                     format_id=f"{height}p",
-                    label=f"Video {height}p (MP4)",
+                    label=f"Video {height}p (Mute)" if is_mute else f"Video {height}p (MP4)",
                     ext="mp4",
                     resolution=resolution,
-                    filesize=size if has_audio else None,
+                    filesize=size if (has_audio or is_mute) else None,
                     filesize_approx=approx_total,
                     vcodec=str(fmt.get("vcodec")) if fmt.get("vcodec") else None,
-                    acodec=str(fmt.get("acodec")) if has_audio else best_audio_codec,
+                    acodec="none" if is_mute else (str(fmt.get("acodec")) if has_audio else best_audio_codec),
                     type="video",
                 )
             )
 
-    options.append(
-        FormatOption(
-            format_id="audio_mp3",
-            label="Audio Only (MP3)",
-            ext="mp3",
-            filesize_approx=best_audio_size,
-            acodec="mp3",
-            type="audio",
+    if not is_mute:
+        options.extend(
+            [
+                FormatOption(
+                    format_id="audio_best",
+                    label="Audio Only (Best / Asli)",
+                    ext=best_audio_ext,
+                    filesize_approx=best_audio_size,
+                    acodec=best_audio_codec or "best",
+                    type="audio",
+                ),
+                FormatOption(
+                    format_id="audio_mp3",
+                    label="Audio Only (MP3)",
+                    ext="mp3",
+                    filesize_approx=best_audio_size,
+                    acodec="mp3",
+                    type="audio",
+                ),
+                FormatOption(
+                    format_id="audio_m4a",
+                    label="Audio Only (M4A)",
+                    ext="m4a",
+                    filesize_approx=best_audio_size,
+                    acodec="m4a",
+                    type="audio",
+                ),
+                FormatOption(
+                    format_id="audio_opus",
+                    label="Audio Only (OPUS)",
+                    ext="opus",
+                    filesize_approx=best_audio_size,
+                    acodec="opus",
+                    type="audio",
+                ),
+                FormatOption(
+                    format_id="audio_wav",
+                    label="Audio Only (WAV)",
+                    ext="wav",
+                    filesize_approx=best_audio_size,
+                    acodec="wav",
+                    type="audio",
+                ),
+            ]
         )
-    )
-    options.append(
-        FormatOption(
-            format_id="audio_m4a",
-            label="Audio Only (M4A)",
-            ext="m4a",
-            filesize_approx=best_audio_size,
-            acodec="m4a",
-            type="audio",
-        )
-    )
 
     media_type: MediaType = "audio" if (mode == "audio" or not has_video) else "video"
     return media_type, options
 
 
-async def inspect_url(url: str, mode: MediaMode = "auto") -> InspectResponse:
-    """Fetch media metadata and selectable formats via `yt-dlp --dump-json`."""
+async def fetch_info_json(url: str) -> dict[str, Any]:
+    """Fetch raw metadata JSON via `yt-dlp --dump-json`."""
     cmd = [
         *_ytdlp_base_cmd(),
         "--dump-json",
@@ -246,7 +309,6 @@ async def inspect_url(url: str, mode: MediaMode = "auto") -> InspectResponse:
         raise YtdlpServiceError(detail, status_code=422)
 
     stdout_text = stdout_bytes.decode("utf-8", errors="replace").strip()
-    info: dict[str, Any] | None = None
     for line in stdout_text.splitlines():
         candidate = line.strip()
         if not candidate:
@@ -254,14 +316,16 @@ async def inspect_url(url: str, mode: MediaMode = "auto") -> InspectResponse:
         try:
             parsed = json.loads(candidate)
             if isinstance(parsed, dict):
-                info = parsed
-                break
+                return parsed
         except json.JSONDecodeError:
             continue
 
-    if info is None:
-        raise YtdlpServiceError("Metadata media tidak dapat dibaca dari tautan tersebut.", status_code=422)
+    raise YtdlpServiceError("Metadata media tidak dapat dibaca dari tautan tersebut.", status_code=422)
 
+
+async def inspect_url(url: str, mode: MediaMode = "auto") -> InspectResponse:
+    """Fetch media metadata and selectable formats via `yt-dlp --dump-json`."""
+    info = await fetch_info_json(url)
     platform = str(info.get("extractor_key") or info.get("extractor") or "Unknown")
     title = str(info.get("title") or "Untitled Media").strip() or "Untitled Media"
     thumbnail = info.get("thumbnail")
@@ -290,6 +354,164 @@ def _validate_format_id(format_id: str | None) -> str | None:
     return cleaned
 
 
+def _resolve_audio_target(
+    mode: MediaMode,
+    clean_format_id: str | None,
+    audio_format: AudioFormat | None,
+) -> tuple[bool, AudioFormat | None]:
+    explicit_from_id: AudioFormat | None = None
+    if clean_format_id in ("audio_best", "audio_mp3", "audio_m4a", "audio_opus", "audio_wav"):
+        explicit_from_id = clean_format_id.removeprefix("audio_")  # type: ignore[assignment]
+
+    is_audio = mode == "audio" or explicit_from_id is not None or (
+        audio_format is not None and audio_format != "best"
+    )
+    if not is_audio:
+        return False, None
+
+    if audio_format and audio_format != "best":
+        return True, audio_format
+    if explicit_from_id is not None:
+        return True, explicit_from_id
+    return True, "best"
+
+
+def _is_progressive_stream(fmt: dict[str, Any], *, require_audio: bool) -> bool:
+    candidate_url = fmt.get("url")
+    if not isinstance(candidate_url, str) or not candidate_url.startswith(("http://", "https://")):
+        return False
+
+    protocol = str(fmt.get("protocol") or "").lower()
+    if any(disallowed in protocol for disallowed in _DISALLOWED_STREAM_PROTOCOLS):
+        return False
+
+    ext = str(fmt.get("ext") or "").lower()
+    path_part = candidate_url.lower().split("?", 1)[0]
+    if ext in ("m3u8", "mpd") or path_part.endswith((".m3u8", ".mpd")):
+        return False
+
+    if fmt.get("fragments"):
+        return False
+
+    vcodec = fmt.get("vcodec")
+    if not vcodec or vcodec == "none":
+        return False
+
+    acodec = fmt.get("acodec")
+    if require_audio:
+        return bool(acodec) and acodec != "none"
+    return acodec in (None, "none")
+
+
+async def resolve_redirect(
+    url: str,
+    *,
+    mode: MediaMode = "auto",
+    format_id: str | None = None,
+    audio_format: AudioFormat | None = "best",
+    filename_style: FilenameStyle = "pretty",
+    force_proxy: bool = False,
+    info_override: dict[str, Any] | None = None,
+) -> RedirectCandidate | None:
+    """Return a validated direct CDN URL for single progressive streams when redirect-first applies."""
+    if force_proxy:
+        return None
+
+    clean_format_id = _validate_format_id(format_id)
+    is_audio, _ = _resolve_audio_target(mode, clean_format_id, audio_format)
+    if is_audio:
+        return None
+
+    info = info_override if info_override is not None else await fetch_info_json(url)
+    raw_formats: list[dict[str, Any]] = [f for f in (info.get("formats") or []) if isinstance(f, dict)]
+    if not raw_formats and isinstance(info.get("url"), str):
+        raw_formats = [info]
+
+    is_mute = mode == "mute"
+    require_audio = not is_mute
+    progressive = [fmt for fmt in raw_formats if _is_progressive_stream(fmt, require_audio=require_audio)]
+    if not progressive:
+        return None
+
+    all_heights = [
+        int(f["height"])
+        for f in raw_formats
+        if isinstance(f.get("height"), int) and f.get("vcodec") != "none"
+    ]
+    max_any_height = max(all_heights, default=0)
+
+    selected: dict[str, Any] | None = None
+    height_match = _HEIGHT_PRESET_RE.fullmatch(clean_format_id) if clean_format_id else None
+
+    if clean_format_id is None or clean_format_id == "best":
+        progressive.sort(
+            key=lambda f: (
+                int(f.get("height") or 0),
+                1 if f.get("ext") == "mp4" else 0,
+                float(f.get("tbr") or 0.0),
+            ),
+            reverse=True,
+        )
+        top_prog = progressive[0]
+        top_prog_height = int(top_prog.get("height") or 0)
+        # Never downgrade e.g. 1080p separate streams into a 360p progressive redirect.
+        if max_any_height > 0 and top_prog_height < max_any_height:
+            return None
+        selected = top_prog
+    elif height_match:
+        target_height = int(height_match.group(1))
+        exact_prog = [f for f in progressive if f.get("height") == target_height]
+        if exact_prog:
+            exact_prog.sort(
+                key=lambda f: (1 if f.get("ext") == "mp4" else 0, float(f.get("tbr") or 0.0)),
+                reverse=True,
+            )
+            selected = exact_prog[0]
+        else:
+            # If a separate stream at <= target_height is higher than progressive, merge via job instead.
+            under_any = [h for h in all_heights if h <= target_height]
+            under_prog = [f for f in progressive if isinstance(f.get("height"), int) and int(f["height"]) <= target_height]
+            if not under_prog:
+                return None
+            under_prog.sort(key=lambda f: (int(f.get("height") or 0), float(f.get("tbr") or 0.0)), reverse=True)
+            best_under_prog = under_prog[0]
+            if under_any and int(best_under_prog.get("height") or 0) < max(under_any):
+                return None
+            selected = best_under_prog
+    else:
+        for fmt in progressive:
+            if str(fmt.get("format_id") or "") == clean_format_id:
+                selected = fmt
+                break
+        if selected is None:
+            return None
+
+    candidate_url = str(selected["url"])
+    safe_direct_url = await validate_public_url_async(candidate_url)
+
+    platform = str(info.get("extractor_key") or info.get("extractor") or "media")
+    title = str(info.get("title") or "download")
+    media_id = str(info.get("id") or "media")
+    sel_height = selected.get("height")
+    quality = f"{sel_height}p" if isinstance(sel_height, int) and sel_height > 0 else ("mute" if is_mute else "best")
+    if is_mute and isinstance(sel_height, int) and sel_height > 0:
+        quality = f"{sel_height}p mute"
+    codec = str(selected.get("vcodec") or "") or None
+    ext = str(selected.get("ext") or "mp4")
+
+    filename = format_output_filename(
+        style=filename_style,
+        title=title,
+        platform=platform,
+        media_id=media_id,
+        quality=quality,
+        codec=codec,
+        ext=ext,
+        is_audio=False,
+    )
+    return RedirectCandidate(direct_url=safe_direct_url, filename=filename)
+
+
 def _build_download_args(
     url: str,
     output_dir: Path,
@@ -297,15 +519,13 @@ def _build_download_args(
     format_id: str | None,
     audio_format: AudioFormat | None,
     max_file_mb: int,
+    audio_bitrate: AudioBitrate = "128",
+    *,
+    write_info_json: bool = False,
 ) -> list[str]:
     clean_format_id = _validate_format_id(format_id)
     has_ffmpeg = is_ffmpeg_available()
-
-    is_audio = (
-        mode == "audio"
-        or audio_format is not None
-        or clean_format_id in ("audio_mp3", "audio_m4a")
-    )
+    is_audio, target_audio = _resolve_audio_target(mode, clean_format_id, audio_format)
 
     output_template = str(output_dir / "%(title).120B.%(ext)s")
     cmd = [
@@ -321,28 +541,41 @@ def _build_download_args(
         "download:AGY_DL|%(progress._percent_str)s|%(progress._speed_str)s|%(progress.status)s",
         "--progress-template",
         "postprocess:AGY_PP|%(progress.status)s",
-        "-o",
-        output_template,
     ]
+    if write_info_json:
+        cmd.append("--write-info-json")
+    cmd.extend(["-o", output_template])
 
     if is_audio:
-        target_audio: AudioFormat = audio_format or ("m4a" if clean_format_id == "audio_m4a" else "mp3")
-        if not has_ffmpeg:
-            raise YtdlpServiceError(
-                "FFmpeg tidak tersedia di server untuk konversi audio MP3/M4A.",
-                status_code=503,
+        resolved_audio = target_audio or "best"
+        if resolved_audio == "best":
+            cmd.extend(["-f", "bestaudio/best"])
+        else:
+            if not has_ffmpeg:
+                raise YtdlpServiceError(
+                    "FFmpeg tidak tersedia di server untuk konversi audio.",
+                    status_code=503,
+                )
+            cmd.extend(
+                [
+                    "-f",
+                    "bestaudio/best",
+                    "-x",
+                    "--audio-format",
+                    resolved_audio,
+                ]
             )
-        cmd.extend(
-            [
-                "-f",
-                "bestaudio/best",
-                "-x",
-                "--audio-format",
-                target_audio,
-                "--audio-quality",
-                "0",
-            ]
-        )
+            if resolved_audio in _LOSSY_AUDIO_FORMATS:
+                cmd.extend(["--audio-quality", f"{audio_bitrate}K"])
+    elif mode == "mute":
+        height_match = _HEIGHT_PRESET_RE.fullmatch(clean_format_id) if clean_format_id else None
+        if height_match:
+            height = int(height_match.group(1))
+            cmd.extend(["-f", f"bv*[height<={height}]/bv*/b[height<={height}]/b"])
+        elif clean_format_id and clean_format_id != "best":
+            cmd.extend(["-f", clean_format_id])
+        else:
+            cmd.extend(["-f", "bv*/b"])
     else:
         height_match = _HEIGHT_PRESET_RE.fullmatch(clean_format_id) if clean_format_id else None
         if clean_format_id is None or clean_format_id == "best":
@@ -397,12 +630,52 @@ def _pick_output_file(output_dir: Path) -> Path | None:
     candidates = [
         item
         for item in output_dir.iterdir()
-        if item.is_file() and item.suffix.lower() not in _IGNORED_EXTENSIONS
+        if item.is_file()
+        and item.suffix.lower() not in _IGNORED_EXTENSIONS
+        and not item.name.endswith(".info.json")
     ]
     if not candidates:
         return None
     candidates.sort(key=lambda item: (item.stat().st_mtime, item.stat().st_size), reverse=True)
     return candidates[0]
+
+
+def _consume_info_json(output_dir: Path) -> dict[str, Any]:
+    meta: dict[str, Any] = {}
+    for info_file in sorted(output_dir.glob("*.info.json")):
+        if not meta:
+            try:
+                parsed = json.loads(info_file.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(parsed, dict):
+                    meta = parsed
+            except (OSError, json.JSONDecodeError):
+                pass
+        info_file.unlink(missing_ok=True)
+    return meta
+
+
+async def _strip_audio_with_ffmpeg(src: Path, output_dir: Path) -> Path:
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        return src
+    target = output_dir / f"{sanitize_filename(src.stem)}_mute.mp4"
+    cmd = [ffmpeg_bin, "-y", "-i", str(src), "-c:v", "copy", "-an", str(target)]
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        _, _ = await asyncio.wait_for(proc.communicate(), timeout=60)
+    except asyncio.TimeoutError:
+        await _terminate_process(proc)
+        target.unlink(missing_ok=True)
+        return src
+    if proc.returncode == 0 and target.is_file() and target.stat().st_size > 0:
+        src.unlink(missing_ok=True)
+        return target
+    target.unlink(missing_ok=True)
+    return src
 
 
 async def download_media(
@@ -411,7 +684,9 @@ async def download_media(
     *,
     mode: MediaMode = "auto",
     format_id: str | None = None,
-    audio_format: AudioFormat | None = None,
+    audio_format: AudioFormat | None = "best",
+    audio_bitrate: AudioBitrate = "128",
+    filename_style: FilenameStyle = "pretty",
     max_file_mb: int | None = None,
     on_progress: ProgressCallback | None = None,
 ) -> Path:
@@ -427,6 +702,8 @@ async def download_media(
         format_id=format_id,
         audio_format=audio_format,
         max_file_mb=limit_mb,
+        audio_bitrate=audio_bitrate,
+        write_info_json=True,
     )
 
     try:
@@ -476,6 +753,8 @@ async def download_media(
         await _terminate_process(proc)
         raise
 
+    info_meta = _consume_info_json(output_dir)
+
     if proc.returncode != 0:
         detail = _extract_error_message("".join(stderr_chunks), "Gagal mengunduh media.")
         raise YtdlpServiceError(detail, status_code=422)
@@ -487,6 +766,11 @@ async def download_media(
             status_code=422,
         )
 
+    if mode == "mute":
+        if on_progress:
+            on_progress("processing", 99.0, None)
+        output_file = await _strip_audio_with_ffmpeg(output_file, output_dir)
+
     actual_size = output_file.stat().st_size
     if actual_size > limit_bytes:
         output_file.unlink(missing_ok=True)
@@ -494,5 +778,38 @@ async def download_media(
             f"Ukuran file melebihi batas maksimum {limit_mb} MB.",
             status_code=413,
         )
+
+    is_audio, resolved_audio = _resolve_audio_target(mode, _validate_format_id(format_id), audio_format)
+    if info_meta:
+        ext = output_file.suffix.lstrip(".") or (resolved_audio if resolved_audio and resolved_audio != "best" else "mp4")
+        height = info_meta.get("height")
+        quality = (
+            (f"{resolved_audio}" if resolved_audio and resolved_audio != "best" else "audio")
+            if is_audio
+            else (
+                f"{height}p"
+                if isinstance(height, int) and height > 0
+                else (format_id or "best")
+            )
+        )
+        if mode == "mute" and isinstance(quality, str) and "mute" not in quality:
+            quality = f"{quality} mute"
+        codec = str(info_meta.get("acodec" if is_audio else "vcodec") or "") or None
+        formatted_name = format_output_filename(
+            style=filename_style,
+            title=str(info_meta.get("title") or output_file.stem),
+            platform=str(info_meta.get("extractor_key") or info_meta.get("extractor") or "media"),
+            media_id=str(info_meta.get("id") or "media"),
+            quality=quality,
+            codec=codec,
+            ext=ext,
+            is_audio=is_audio,
+        )
+        renamed_path = output_dir / formatted_name
+        if renamed_path != output_file:
+            if renamed_path.exists():
+                renamed_path.unlink()
+            output_file.replace(renamed_path)
+            output_file = renamed_path
 
     return output_file

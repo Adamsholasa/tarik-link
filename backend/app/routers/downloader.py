@@ -19,7 +19,7 @@ from app.services.direct_service import DirectServiceError, inspect_direct
 from app.services.gallery_service import GalleryServiceError, inspect_gallery
 from app.services.job_manager import job_manager
 from app.services.url_router import InvalidURLError, detect_route
-from app.services.ytdlp_service import YtdlpServiceError, inspect_url
+from app.services.ytdlp_service import YtdlpServiceError, inspect_url, resolve_redirect
 from app.utils.sanitize import build_content_disposition, sanitize_filename
 
 _STREAM_CHUNK_SIZE = 64 * 1024
@@ -62,14 +62,44 @@ async def start_download(payload: DownloadRequest) -> DownloadResponse:
     except InvalidURLError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    if route.engine == "ytdlp" and not payload.force_proxy:
+        try:
+            redirected = await resolve_redirect(
+                route.url,
+                mode=payload.mode,
+                format_id=payload.format_id,
+                audio_format=payload.audio_format,
+                filename_style=payload.filename_style,
+                force_proxy=payload.force_proxy,
+            )
+        except InvalidURLError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except YtdlpServiceError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+        if redirected is not None:
+            return DownloadResponse(
+                job_id=None,
+                status="ready",
+                delivery="redirect",
+                direct_url=redirected.direct_url,
+                filename=redirected.filename,
+            )
+
     record = job_manager.create_job(
         url=route.url,
         engine=route.engine,
         mode=payload.mode,
         format_id=payload.format_id,
         audio_format=payload.audio_format,
+        audio_bitrate=payload.audio_bitrate,
+        filename_style=payload.filename_style,
     )
-    return DownloadResponse(job_id=record.job_id, status=record.status)
+    return DownloadResponse(
+        job_id=record.job_id,
+        status=record.status,
+        delivery="job",
+    )
 
 
 @router.get("/status/{job_id}", response_model=JobStatusResponse)

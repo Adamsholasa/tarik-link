@@ -4,10 +4,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-MediaMode = Literal["auto", "video", "audio", "gallery", "direct"]
+MediaMode = Literal["auto", "video", "audio", "mute", "gallery", "direct"]
 MediaType = Literal["video", "audio", "gallery", "direct"]
 EngineType = Literal["ytdlp", "gallery", "direct"]
-AudioFormat = Literal["mp3", "m4a"]
+AudioFormat = Literal["best", "mp3", "m4a", "opus", "wav"]
+AudioBitrate = Literal["128", "192", "320"]
+FilenameStyle = Literal["classic", "pretty", "basic", "nerdy"]
+DeliveryMode = Literal["job", "redirect"]
+PickerItemType = Literal["photo", "video"]
 JobStatus = Literal["inspecting", "downloading", "processing", "ready", "error"]
 
 
@@ -34,6 +38,14 @@ class FormatOption(BaseModel):
     type: MediaType = "video"
 
 
+class PickerItem(BaseModel):
+    index: int
+    type: PickerItemType = "photo"
+    url: str
+    thumb: str | None = None
+    filename: str
+
+
 class InspectResponse(BaseModel):
     platform: str
     title: str
@@ -42,18 +54,27 @@ class InspectResponse(BaseModel):
     type: MediaType
     engine: EngineType = "ytdlp"
     formats: list[FormatOption] = Field(default_factory=list)
+    picker_items: list[PickerItem] = Field(default_factory=list)
+    picker_audio_url: str | None = None
+    picker_audio_filename: str | None = None
 
 
 class DownloadRequest(BaseModel):
     url: str = Field(..., min_length=1, max_length=2048)
     mode: MediaMode = "auto"
     format_id: str | None = Field(default=None, max_length=64)
-    audio_format: AudioFormat | None = None
+    audio_format: AudioFormat | None = "best"
+    audio_bitrate: AudioBitrate = "128"
+    filename_style: FilenameStyle = "pretty"
+    force_proxy: bool = False
 
 
 class DownloadResponse(BaseModel):
-    job_id: str
+    job_id: str | None = None
     status: JobStatus
+    delivery: DeliveryMode = "job"
+    direct_url: str | None = None
+    filename: str | None = None
 
 
 class JobStatusResponse(BaseModel):

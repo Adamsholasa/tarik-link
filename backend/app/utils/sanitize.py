@@ -5,6 +5,8 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import quote
 
+from app.schemas import FilenameStyle
+
 _FORBIDDEN_CHARS_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
 _WHITESPACE_RE = re.compile(r"\s+")
 _UNDERSCORE_RE = re.compile(r"_+")
@@ -101,3 +103,56 @@ def format_duration(seconds: float | None) -> str | None:
     if hours > 0:
         return f"{hours}:{minutes:02d}:{secs:02d}"
     return f"{minutes}:{secs:02d}"
+
+
+def _clean_token(value: str | None, fallback: str, *, lowercase: bool = False) -> str:
+    if not value:
+        return fallback
+    normalized = unicodedata.normalize("NFC", str(value))
+    cleaned = _FORBIDDEN_CHARS_RE.sub("_", normalized)
+    cleaned = re.sub(r"\.{2,}", "_", cleaned)
+    cleaned = _UNDERSCORE_RE.sub("_", cleaned)
+    cleaned = _WHITESPACE_RE.sub(" ", cleaned).strip(" ._")
+    if not cleaned:
+        return fallback
+    return cleaned.lower() if lowercase else cleaned
+
+
+def format_output_filename(
+    *,
+    style: FilenameStyle = "pretty",
+    title: str = "download",
+    platform: str = "media",
+    media_id: str | None = None,
+    quality: str | None = None,
+    codec: str | None = None,
+    ext: str = "mp4",
+    is_audio: bool = False,
+) -> str:
+    """Format an output filename according to Cobalt-style presets and sanitize it."""
+    clean_ext = re.sub(r"[^A-Za-z0-9]", "", (ext or "").lstrip("."))[:12].lower()
+    if not clean_ext:
+        clean_ext = "mp3" if is_audio else "mp4"
+
+    safe_title = _clean_token(title, "download")
+    safe_platform = _clean_token(platform, "media", lowercase=True).replace(" ", "_")
+    safe_id = _clean_token(media_id, "media").replace(" ", "_")
+    safe_quality = _clean_token(quality, "audio" if is_audio else "best")
+    safe_codec = _clean_token(codec, "") if codec else ""
+
+    if style == "classic":
+        suffix_tag = "audio" if is_audio else safe_quality.replace(" ", "_")
+        raw_stem = f"{safe_platform}_{safe_id}_{suffix_tag}"
+    elif style == "basic":
+        raw_stem = f"{safe_title} ({safe_quality}, {safe_platform})"
+    elif style == "nerdy":
+        quality_part = f"{safe_quality} {safe_codec}".strip() if safe_codec and safe_codec not in safe_quality else safe_quality
+        raw_stem = f"{safe_title} ({quality_part}, {safe_platform}, {safe_id})"
+    else:
+        # pretty (default)
+        if is_audio or not quality:
+            raw_stem = safe_title
+        else:
+            raw_stem = f"{safe_title} ({safe_quality})"
+
+    return sanitize_filename(f"{raw_stem}.{clean_ext}", default=f"download.{clean_ext}")

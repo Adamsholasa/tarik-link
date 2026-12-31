@@ -9,7 +9,14 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 
 import { ApiError, checkHealth } from '../services/apiClient';
-import type { AppSettings, DefaultQuality, MediaMode } from '../types/api';
+import type {
+  AppSettings,
+  AudioBitrate,
+  AudioFormat,
+  DefaultQuality,
+  FilenameStyle,
+  MediaMode,
+} from '../types/api';
 import { AlertIcon, CheckIcon, CloseIcon, RefreshIcon, TrashIcon } from './Icons';
 
 interface SettingsModalProps {
@@ -35,16 +42,41 @@ const QUALITY_OPTIONS: ReadonlyArray<{ value: DefaultQuality; label: string }> =
   { value: '720p', label: 'Video 720p (MP4)' },
   { value: '480p', label: 'Video 480p (MP4)' },
   { value: '360p', label: 'Video 360p (MP4)' },
+  { value: 'audio_best', label: 'Audio Only (Best / Asli)' },
   { value: 'audio_mp3', label: 'Audio Only (MP3)' },
   { value: 'audio_m4a', label: 'Audio Only (M4A)' },
+  { value: 'audio_opus', label: 'Audio Only (OPUS)' },
+  { value: 'audio_wav', label: 'Audio Only (WAV)' },
 ];
 
 const MODE_OPTIONS: ReadonlyArray<{ value: MediaMode; label: string }> = [
   { value: 'auto', label: 'Otomatis (deteksi engine)' },
   { value: 'video', label: 'Video' },
   { value: 'audio', label: 'Audio Only' },
+  { value: 'mute', label: 'Mute (Video Tanpa Audio)' },
   { value: 'gallery', label: 'Gambar / Galeri' },
   { value: 'direct', label: 'File Langsung (Direct)' },
+];
+
+const AUDIO_FORMAT_OPTIONS: ReadonlyArray<{ value: AudioFormat; label: string }> = [
+  { value: 'best', label: 'Best (tanpa re-encode)' },
+  { value: 'mp3', label: 'MP3' },
+  { value: 'm4a', label: 'M4A' },
+  { value: 'opus', label: 'OPUS' },
+  { value: 'wav', label: 'WAV (lossless)' },
+];
+
+const AUDIO_BITRATE_OPTIONS: ReadonlyArray<{ value: AudioBitrate; label: string }> = [
+  { value: '128', label: '128 kbps (standar)' },
+  { value: '192', label: '192 kbps (jernih)' },
+  { value: '320', label: '320 kbps (maksimal)' },
+];
+
+const FILENAME_STYLE_OPTIONS: ReadonlyArray<{ value: FilenameStyle; label: string }> = [
+  { value: 'pretty', label: 'Pretty (Judul (720p).mp4)' },
+  { value: 'classic', label: 'Classic (platform_id_720p.mp4)' },
+  { value: 'basic', label: 'Basic (Judul (720p, platform).mp4)' },
+  { value: 'nerdy', label: 'Nerdy (Judul (720p, platform, id).mp4)' },
 ];
 
 export function SettingsModal({
@@ -60,6 +92,10 @@ export function SettingsModal({
   const [showApiKey, setShowApiKey] = useState(false);
   const [defaultQuality, setDefaultQuality] = useState<DefaultQuality>(settings.defaultQuality);
   const [defaultMode, setDefaultMode] = useState<MediaMode>(settings.defaultMode);
+  const [audioFormat, setAudioFormat] = useState<AudioFormat>(settings.audioFormat);
+  const [audioBitrate, setAudioBitrate] = useState<AudioBitrate>(settings.audioBitrate);
+  const [filenameStyle, setFilenameStyle] = useState<FilenameStyle>(settings.filenameStyle);
+  const [forceProxy, setForceProxy] = useState<boolean>(settings.forceProxy);
   const [testState, setTestState] = useState<TestState>({ kind: 'idle' });
   const [holdProgress, setHoldProgress] = useState(0);
   const [isHolding, setIsHolding] = useState(false);
@@ -96,6 +132,10 @@ export function SettingsModal({
     setApiKey(settings.apiKey);
     setDefaultQuality(settings.defaultQuality);
     setDefaultMode(settings.defaultMode);
+    setAudioFormat(settings.audioFormat);
+    setAudioBitrate(settings.audioBitrate);
+    setFilenameStyle(settings.filenameStyle);
+    setForceProxy(settings.forceProxy);
     setTestState({ kind: 'idle' });
     setClearedNotice(false);
     stopHold(true);
@@ -189,9 +229,15 @@ export function SettingsModal({
       apiKey,
       defaultQuality,
       defaultMode,
+      audioFormat,
+      audioBitrate,
+      filenameStyle,
+      forceProxy,
     });
     onClose();
   };
+
+  const bitrateInactive = audioFormat === 'best' || audioFormat === 'wav';
 
   return (
     <AnimatePresence>
@@ -230,7 +276,7 @@ export function SettingsModal({
           >
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="settings-modal-title" className="text-lg font-bold text-[var(--text-primary)]">
-                Pengaturan Aplikasi
+                Pengaturan & Preset
               </h2>
               <motion.button
                 whileTap={{ scale: 0.94 }}
@@ -375,6 +421,91 @@ export function SettingsModal({
                     ))}
                   </select>
                 </div>
+
+                <div>
+                  <label
+                    htmlFor="settings-audio-format"
+                    className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
+                  >
+                    Format Audio Bawaan
+                  </label>
+                  <select
+                    id="settings-audio-format"
+                    value={audioFormat}
+                    onChange={(e) => setAudioFormat(e.target.value as AudioFormat)}
+                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                  >
+                    {AUDIO_FORMAT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="settings-audio-bitrate"
+                    className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
+                  >
+                    Bitrate Audio
+                  </label>
+                  <select
+                    id="settings-audio-bitrate"
+                    value={audioBitrate}
+                    disabled={bitrateInactive}
+                    onChange={(e) => setAudioBitrate(e.target.value as AudioBitrate)}
+                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] disabled:opacity-55"
+                  >
+                    {AUDIO_BITRATE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="settings-filename-style"
+                  className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
+                >
+                  Gaya Nama File
+                </label>
+                <select
+                  id="settings-filename-style"
+                  value={filenameStyle}
+                  onChange={(e) => setFilenameStyle(e.target.value as FilenameStyle)}
+                  className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                >
+                  {FILENAME_STYLE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">
+                <div className="min-w-0">
+                  <label
+                    htmlFor="settings-force-proxy"
+                    className="block text-sm font-semibold text-[var(--text-primary)]"
+                  >
+                    Selalu unduh lewat server (Force Proxy)
+                  </label>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Matikan untuk mengizinkan redirect langsung dari CDN agar unduhan lebih cepat.
+                  </p>
+                </div>
+                <input
+                  id="settings-force-proxy"
+                  type="checkbox"
+                  checked={forceProxy}
+                  onChange={(e) => setForceProxy(e.target.checked)}
+                  className="h-6 w-6 shrink-0 accent-[var(--accent)]"
+                />
               </div>
 
               <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">

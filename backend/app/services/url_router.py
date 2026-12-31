@@ -390,7 +390,7 @@ async def detect_route(
         return RouteDecision(url=clean_url, engine="gallery", media_type="gallery", platform=platform)
     if mode == "audio":
         return RouteDecision(url=clean_url, engine="ytdlp", media_type="audio", platform=platform)
-    if mode == "video":
+    if mode in ("video", "mute"):
         return RouteDecision(url=clean_url, engine="ytdlp", media_type="video", platform=platform)
 
     # Auto-detect order per PRD Section 7: direct -> gallery -> ytdlp.

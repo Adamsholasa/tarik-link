@@ -1,6 +1,9 @@
 import type {
   AppSettings,
+  AudioBitrate,
+  AudioFormat,
   DefaultQuality,
+  FilenameStyle,
   HistoryItem,
   MediaMode,
   ThemePreference,
@@ -10,16 +13,22 @@ const SETTINGS_KEY = 'uld_settings_v1';
 const HISTORY_KEY = 'uld_history_v1';
 const MAX_HISTORY_ITEMS = 50;
 
-const VALID_MODES: readonly MediaMode[] = ['auto', 'video', 'audio', 'gallery', 'direct'];
+const VALID_MODES: readonly MediaMode[] = ['auto', 'video', 'audio', 'mute', 'gallery', 'direct'];
 const VALID_QUALITIES: readonly DefaultQuality[] = [
   'best',
   '1080p',
   '720p',
   '480p',
   '360p',
+  'audio_best',
   'audio_mp3',
   'audio_m4a',
+  'audio_opus',
+  'audio_wav',
 ];
+const VALID_AUDIO_FORMATS: readonly AudioFormat[] = ['best', 'mp3', 'm4a', 'opus', 'wav'];
+const VALID_AUDIO_BITRATES: readonly AudioBitrate[] = ['128', '192', '320'];
+const VALID_FILENAME_STYLES: readonly FilenameStyle[] = ['classic', 'pretty', 'basic', 'nerdy'];
 const VALID_THEMES: readonly ThemePreference[] = ['light', 'dark'];
 
 export function normalizeBackendUrl(raw: string): string {
@@ -41,6 +50,10 @@ function getDefaultSettings(): AppSettings {
     apiKey: '',
     defaultQuality: 'best',
     defaultMode: 'auto',
+    audioFormat: 'best',
+    audioBitrate: '128',
+    filenameStyle: 'pretty',
+    forceProxy: false,
     theme: 'light',
   };
 }
@@ -66,6 +79,19 @@ export function getSettings(): AppSettings {
         parsed.defaultMode && VALID_MODES.includes(parsed.defaultMode)
           ? parsed.defaultMode
           : defaults.defaultMode,
+      audioFormat:
+        parsed.audioFormat && VALID_AUDIO_FORMATS.includes(parsed.audioFormat)
+          ? parsed.audioFormat
+          : defaults.audioFormat,
+      audioBitrate:
+        parsed.audioBitrate && VALID_AUDIO_BITRATES.includes(parsed.audioBitrate)
+          ? parsed.audioBitrate
+          : defaults.audioBitrate,
+      filenameStyle:
+        parsed.filenameStyle && VALID_FILENAME_STYLES.includes(parsed.filenameStyle)
+          ? parsed.filenameStyle
+          : defaults.filenameStyle,
+      forceProxy: typeof parsed.forceProxy === 'boolean' ? parsed.forceProxy : defaults.forceProxy,
       theme:
         parsed.theme && VALID_THEMES.includes(parsed.theme) ? parsed.theme : defaults.theme,
     };

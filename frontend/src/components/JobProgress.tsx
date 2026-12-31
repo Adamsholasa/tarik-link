@@ -9,6 +9,7 @@ interface JobProgressProps {
   job: ActiveJobState;
   onReset: () => void;
   onRetry?: () => void;
+  onRetryWithProxy?: () => void;
 }
 
 const PHASE_LABELS: Record<Exclude<ActiveJobPhase, 'idle'>, string> = {
@@ -20,15 +21,24 @@ const PHASE_LABELS: Record<Exclude<ActiveJobPhase, 'idle'>, string> = {
   error: 'Gagal mengunduh',
 };
 
-export function JobProgress({ job, onReset, onRetry }: JobProgressProps) {
+export function JobProgress({
+  job,
+  onReset,
+  onRetry,
+  onRetryWithProxy,
+}: JobProgressProps) {
   const isError = job.phase === 'error';
   const isReady = job.phase === 'ready';
+  const isRedirectReady = isReady && job.delivery === 'redirect' && Boolean(job.directUrl);
   const percent = Math.max(0, Math.min(100, Math.round(job.progress)));
   const sizeLabel = formatFilesize(job.filesize);
-  const showFallbackLink =
-    !job.usesApiKey &&
-    Boolean(job.fileDownloadUrl) &&
-    (job.phase === 'ready' || job.phase === 'downloading_to_device');
+  const fallbackHref = isRedirectReady
+    ? job.directUrl
+    : !job.usesApiKey &&
+        job.fileDownloadUrl &&
+        (job.phase === 'ready' || job.phase === 'downloading_to_device')
+      ? job.fileDownloadUrl
+      : null;
 
   return (
     <AnimatePresence>
@@ -55,7 +65,7 @@ export function JobProgress({ job, onReset, onRetry }: JobProgressProps) {
               {isReady && <AnimatedCheckmark className="mt-0.5 h-5 w-5 shrink-0" />}
               <div className="min-w-0">
                 <p className="text-sm font-bold">
-                  {PHASE_LABELS[job.phase]}
+                  {isRedirectReady ? 'Unduhan langsung dimulai' : PHASE_LABELS[job.phase]}
                 </p>
                 {job.title && (
                   <p className="truncate text-xs opacity-90">{job.title}</p>
@@ -83,13 +93,15 @@ export function JobProgress({ job, onReset, onRetry }: JobProgressProps) {
                 <span>
                   {job.speed
                     ? job.speed
-                    : isReady && sizeLabel
-                      ? sizeLabel
-                      : job.phase === 'processing'
-                        ? 'FFmpeg merge / konversi'
-                        : job.phase === 'downloading_to_device'
-                          ? 'Transfer lewat browser'
-                          : ''}
+                    : isRedirectReady
+                      ? 'Direct redirect'
+                      : isReady && sizeLabel
+                        ? sizeLabel
+                        : job.phase === 'processing'
+                          ? 'FFmpeg merge / konversi'
+                          : job.phase === 'downloading_to_device'
+                            ? 'Transfer lewat browser'
+                            : ''}
                 </span>
               </div>
               <div
@@ -116,16 +128,30 @@ export function JobProgress({ job, onReset, onRetry }: JobProgressProps) {
             </p>
           )}
 
-          {showFallbackLink && job.fileDownloadUrl && (
-            <div className="mt-2.5">
-              <a
-                href={job.fileDownloadUrl}
-                rel="noopener"
-                download={job.filename || undefined}
-                className="inline-flex min-h-[44px] items-center rounded-lg px-2 text-xs font-bold underline underline-offset-4 hover:opacity-80"
-              >
-                Jika unduhan belum mulai, klik di sini
-              </a>
+          {(fallbackHref || isRedirectReady) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {fallbackHref && (
+                <a
+                  href={fallbackHref}
+                  target={isRedirectReady ? '_blank' : undefined}
+                  rel={isRedirectReady ? 'noopener noreferrer' : 'noopener'}
+                  download={job.filename || undefined}
+                  className="inline-flex min-h-[44px] items-center rounded-xl px-2.5 text-xs font-bold underline underline-offset-4 hover:opacity-80"
+                >
+                  Jika unduhan belum mulai, klik di sini
+                </a>
+              )}
+
+              {isRedirectReady && onRetryWithProxy && (
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  type="button"
+                  onClick={onRetryWithProxy}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-current px-3.5 text-xs font-bold hover:opacity-85"
+                >
+                  Gagal / diblokir CDN? Unduh lewat server
+                </motion.button>
+              )}
             </div>
           )}
 

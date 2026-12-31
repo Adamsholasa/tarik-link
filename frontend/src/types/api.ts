@@ -1,7 +1,11 @@
-export type MediaMode = 'auto' | 'video' | 'audio' | 'gallery' | 'direct';
+export type MediaMode = 'auto' | 'video' | 'audio' | 'mute' | 'gallery' | 'direct';
 export type MediaType = 'video' | 'audio' | 'gallery' | 'direct';
 export type EngineType = 'ytdlp' | 'gallery' | 'direct';
-export type AudioFormat = 'mp3' | 'm4a';
+export type AudioFormat = 'best' | 'mp3' | 'm4a' | 'opus' | 'wav';
+export type AudioBitrate = '128' | '192' | '320';
+export type FilenameStyle = 'classic' | 'pretty' | 'basic' | 'nerdy';
+export type DeliveryMode = 'job' | 'redirect';
+export type PickerItemType = 'photo' | 'video';
 export type JobStatus = 'inspecting' | 'downloading' | 'processing' | 'ready' | 'error';
 
 export interface HealthResponse {
@@ -27,6 +31,14 @@ export interface FormatOption {
   type: MediaType;
 }
 
+export interface PickerItem {
+  index: number;
+  type: PickerItemType;
+  url: string;
+  thumb: string | null;
+  filename: string;
+}
+
 export interface InspectResponse {
   platform: string;
   title: string;
@@ -35,6 +47,9 @@ export interface InspectResponse {
   type: MediaType;
   engine: EngineType;
   formats: FormatOption[];
+  picker_items: PickerItem[];
+  picker_audio_url?: string | null;
+  picker_audio_filename?: string | null;
 }
 
 export interface DownloadRequest {
@@ -42,11 +57,17 @@ export interface DownloadRequest {
   mode: MediaMode;
   format_id: string | null;
   audio_format: AudioFormat | null;
+  audio_bitrate?: AudioBitrate;
+  filename_style?: FilenameStyle;
+  force_proxy?: boolean;
 }
 
 export interface DownloadResponse {
-  job_id: string;
+  job_id: string | null;
   status: JobStatus;
+  delivery: DeliveryMode;
+  direct_url?: string | null;
+  filename?: string | null;
 }
 
 export interface JobStatusResponse {
@@ -66,14 +87,21 @@ export type DefaultQuality =
   | '720p'
   | '480p'
   | '360p'
+  | 'audio_best'
   | 'audio_mp3'
-  | 'audio_m4a';
+  | 'audio_m4a'
+  | 'audio_opus'
+  | 'audio_wav';
 
 export interface AppSettings {
   backendUrl: string;
   apiKey: string;
   defaultQuality: DefaultQuality;
   defaultMode: MediaMode;
+  audioFormat: AudioFormat;
+  audioBitrate: AudioBitrate;
+  filenameStyle: FilenameStyle;
+  forceProxy: boolean;
   theme: ThemePreference;
 }
 

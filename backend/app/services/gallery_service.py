@@ -12,11 +12,14 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from app.config import settings
-from app.schemas import FormatOption, InspectResponse
-from app.utils.sanitize import sanitize_filename
+from app.schemas import FilenameStyle, FormatOption, InspectResponse, PickerItem
+from app.services.url_router import InvalidURLError, validate_public_url
+from app.utils.sanitize import format_output_filename, sanitize_filename
 
 _IGNORED_EXTENSIONS = frozenset({".part", ".tmp", ".temp", ".ytdl"})
 _IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp", "gif", "bmp"})
+_VIDEO_EXTENSIONS = frozenset({"mp4", "webm", "mov", "mkv", "m4v"})
+_AUDIO_EXTENSIONS = frozenset({"mp3", "m4a", "opus", "ogg", "wav", "aac"})
 _MAX_INSPECT_ITEMS = 50
 _MAX_DOWNLOAD_ITEMS = 100
 
@@ -164,6 +167,73 @@ def _pick_thumbnail(items: list[tuple[str, dict[str, Any]]], post_meta: dict[str
     return None
 
 
+def _safe_public_url_or_none(raw_url: Any) -> str | None:
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        return None
+    try:
+        return validate_public_url(raw_url, resolve_dns=False)
+    except InvalidURLError:
+        return None
+
+
+def _build_picker_payload(
+    items: list[tuple[str, dict[str, Any]]],
+    post_meta: dict[str, Any],
+    platform: str,
+    title: str,
+) -> tuple[list[PickerItem], str | None, str | None]:
+    picker_items: list[PickerItem] = []
+    picker_audio_url: str | None = None
+    picker_audio_filename: str | None = None
+
+    post_audio = (
+        post_meta.get("audio_url")
+        or post_meta.get("audio")
+        or (post_meta.get("music") or {}).get("play_url")
+        if isinstance(post_meta.get("music"), dict)
+        else post_meta.get("audio_url") or post_meta.get("audio")
+    )
+    safe_post_audio = _safe_public_url_or_none(post_audio)
+    if safe_post_audio:
+        picker_audio_url = safe_post_audio
+        picker_audio_filename = sanitize_filename(f"{title}_audio.mp3", default="audio.mp3")
+
+    visual_idx = 0
+    for media_url, item_meta in items:
+        safe_url = _safe_public_url_or_none(media_url)
+        if not safe_url:
+            continue
+
+        raw_ext = item_meta.get("extension") or Path(urlsplit(safe_url).path).suffix.lstrip(".")
+        ext = str(raw_ext).strip().lower() if isinstance(raw_ext, str) and raw_ext.strip() else "jpg"
+
+        if ext in _AUDIO_EXTENSIONS:
+            if picker_audio_url is None:
+                picker_audio_url = safe_url
+                picker_audio_filename = sanitize_filename(f"{title}_audio.{ext}", default=f"audio.{ext}")
+            continue
+
+        visual_idx += 1
+        item_type = "video" if ext in _VIDEO_EXTENSIONS else "photo"
+        raw_thumb = item_meta.get("thumbnail")
+        safe_thumb = _safe_public_url_or_none(raw_thumb) or (safe_url if item_type == "photo" else None)
+        item_filename = sanitize_filename(
+            f"{platform}_{visual_idx:02d}.{ext}",
+            default=f"media_{visual_idx:02d}.{ext}",
+        )
+        picker_items.append(
+            PickerItem(
+                index=visual_idx,
+                type=item_type,
+                url=safe_url,
+                thumb=safe_thumb,
+                filename=item_filename,
+            )
+        )
+
+    return picker_items, picker_audio_url, picker_audio_filename
+
+
 async def inspect_gallery(url: str, *, timeout_sec: int | None = None) -> InspectResponse:
     """Inspect a gallery/carousel post using `gallery-dl --dump-json` via list-arg subprocess exec."""
     cmd = [
@@ -212,20 +282,28 @@ async def inspect_gallery(url: str, *, timeout_sec: int | None = None) -> Inspec
     platform = _normalize_platform(str(category) if category else None, url)
     title = _pick_gallery_title(post_meta, items, platform)
     thumbnail = _pick_thumbnail(items, post_meta)
-    item_count = len(items)
+    picker_items, picker_audio_url, picker_audio_filename = _build_picker_payload(
+        items,
+        post_meta,
+        platform.lower(),
+        title,
+    )
+    item_count = len(picker_items) or len(items)
 
     if item_count > 1:
         formats = [
             FormatOption(
                 format_id="gallery_zip",
-                label=f"Semua Media ({item_count} item, ZIP)",
+                label=f"Unduh Semua ({item_count} item, ZIP)",
                 ext="zip",
                 type="gallery",
             )
         ]
     else:
         ext = "jpg"
-        if items:
+        if picker_items:
+            ext = Path(picker_items[0].filename).suffix.lstrip(".") or "jpg"
+        elif items:
             raw_ext = items[0][1].get("extension") or Path(urlsplit(items[0][0]).path).suffix.lstrip(".")
             if isinstance(raw_ext, str) and raw_ext.strip():
                 ext = raw_ext.strip().lower()
@@ -246,6 +324,9 @@ async def inspect_gallery(url: str, *, timeout_sec: int | None = None) -> Inspec
         type="gallery",
         engine="gallery",
         formats=formats,
+        picker_items=picker_items,
+        picker_audio_url=picker_audio_url,
+        picker_audio_filename=picker_audio_filename,
     )
 
 
@@ -347,6 +428,7 @@ async def download_gallery(
     job_dir: Path,
     progress_cb: ProgressCallback | None = None,
     *,
+    filename_style: FilenameStyle = "pretty",
     max_file_mb: int | None = None,
     timeout_sec: int | None = None,
 ) -> Path:
@@ -447,7 +529,13 @@ async def download_gallery(
         progress_cb("processing", 92.0, None)
 
     host = (urlsplit(url).hostname or "gallery").lower().removeprefix("www.")
-    archive_base = sanitize_filename(f"{host}_gallery", default="gallery")
+    archive_base = format_output_filename(
+        style=filename_style,
+        title=f"{host} gallery",
+        platform=host,
+        quality="gallery",
+        ext="zip",
+    ).removesuffix(".zip")
     return finalize_gallery_output(
         raw_dir,
         job_dir,
