@@ -81,6 +81,7 @@ export interface JobStatusResponse {
 }
 
 export type ThemePreference = 'light' | 'dark';
+export type AccentThemeId = 'sholix' | 'terracotta' | 'emerald' | 'ocean' | 'coral';
 export type DefaultQuality =
   | 'best'
   | '1080p'
@@ -103,6 +104,7 @@ export interface AppSettings {
   filenameStyle: FilenameStyle;
   forceProxy: boolean;
   theme: ThemePreference;
+  accentTheme: AccentThemeId;
 }
 
 export interface HistoryItem {

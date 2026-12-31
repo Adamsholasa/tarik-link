@@ -79,10 +79,10 @@ function contrastRatio(fgHex: string, bgHex: string): number {
 }
 
 export default function ColorWcagTool() {
-  const [fgHex, setFgHex] = useState('#181715');
-  const [fgInput, setFgInput] = useState('#181715');
-  const [bgHex, setBgHex] = useState('#F5F2EB');
-  const [bgInput, setBgInput] = useState('#F5F2EB');
+  const [fgHex, setFgHex] = useState('#171827');
+  const [fgInput, setFgInput] = useState('#171827');
+  const [bgHex, setBgHex] = useState('#F5F3EE');
+  const [bgInput, setBgInput] = useState('#F5F3EE');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const fgRgb = useMemo(() => hexToRgb(fgHex), [fgHex]);

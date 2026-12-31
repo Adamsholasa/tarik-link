@@ -1,21 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  /* 60% Dominant (Warm Paper Canvas) */
-  --bg-ground: #f6f4ef;
-  /* 30% Secondary (Elevated Surface, Recessed Surface, Hairline Borders, Ink) */
+  /* 60% Dominant (Off White SHOLIX) */
+  --bg-ground: #f5f3ee;
+  /* 30% Secondary (Surface, Elevated Subtle, Borders, Deep Navy Ink) */
   --bg-surface: #ffffff;
-  --bg-subtle: #efece5;
-  --surface-glass: rgba(255, 255, 255, 0.78);
-  --border-default: rgba(24, 23, 21, 0.22);
-  --border-soft: rgba(24, 23, 21, 0.1);
-  --text-primary: #181715;
-  --text-secondary: #57534e;
-  /* 10% Accent (Exclusive to primary CTA, active tab/nav, pinned star, focus ring) */
-  --accent: #c2410c;
-  --accent-hover: #9a3412;
+  --bg-subtle: #ece9e1;
+  --surface-glass: rgba(255, 255, 255, 0.8);
+  --border-default: rgba(23, 24, 39, 0.22);
+  --border-soft: rgba(23, 24, 39, 0.1);
+  --text-primary: #171827;
+  --text-secondary: #4b4e68;
+  /* 10% Accent (Default SHOLIX Electric Purple + Lime + Coral) */
+  --accent: #623cea;
+  --accent-hover: #502bd9;
   --accent-ink: #ffffff;
-  --spotlight-color: rgba(194, 65, 12, 0.24);
+  --accent-ring: #7957ff;
+  --accent-lime: #c7f36b;
+  --accent-lime-ink: #171827;
+  --accent-coral: #ff806b;
+  --spotlight-color: rgba(121, 87, 255, 0.28);
   /* Semantic feedback */
   --status-ok-bg: #dcfce7;
   --status-ok-fg: #15803d;
@@ -23,7 +27,7 @@
   --status-err-fg: #b91c1c;
   --status-warn-bg: #fef3c7;
   --status-warn-fg: #92400e;
-  --focus-ring: #c2410c;
+  --focus-ring: #7957ff;
   /* Spacing System (4px/8px scale) & Radius Scale */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -41,26 +45,30 @@
   --text-title: clamp(1rem, 0.7vw + 0.8rem, 1.1875rem);
   --text-body: clamp(0.875rem, 0.2vw + 0.84rem, 1rem);
   --text-caption: 0.75rem;
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2357534e' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b4e68' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  /* 60% Dominant (Deep Charcoal Canvas) */
-  --bg-ground: #0b0b0d;
-  /* 30% Secondary (Elevated Cards, Recessed Panels, white/10 Borders, Crisp Ink) */
-  --bg-surface: #141418;
-  --bg-subtle: #1b1b21;
-  --surface-glass: rgba(20, 20, 24, 0.8);
-  --border-default: rgba(255, 255, 255, 0.22);
-  --border-soft: rgba(255, 255, 255, 0.1);
-  --text-primary: #f4f3ef;
-  --text-secondary: #a9a6b3;
-  /* 10% Accent (High-contrast warm terracotta >= 6.8:1 with dark ink) */
-  --accent: #fb923c;
-  --accent-hover: #fdba74;
-  --accent-ink: #0b0b0d;
-  --spotlight-color: rgba(251, 146, 60, 0.28);
+  /* 60% Dominant (SHOLIX Deep Night Canvas) */
+  --bg-ground: #0d0e17;
+  /* 30% Secondary (Deep Navy SHOLIX Cards, Elevated Panels, Off White Ink) */
+  --bg-surface: #171827;
+  --bg-subtle: #1f2135;
+  --surface-glass: rgba(23, 24, 39, 0.82);
+  --border-default: rgba(245, 243, 238, 0.22);
+  --border-soft: rgba(245, 243, 238, 0.11);
+  --text-primary: #f5f3ee;
+  --text-secondary: #a6a9c2;
+  /* 10% Accent (Default SHOLIX Light Purple >= 6.5:1 on #0D0E17) */
+  --accent: #9b7fff;
+  --accent-hover: #b19aff;
+  --accent-ink: #0d0e17;
+  --accent-ring: #7957ff;
+  --accent-lime: #c7f36b;
+  --accent-lime-ink: #171827;
+  --accent-coral: #ff806b;
+  --spotlight-color: rgba(121, 87, 255, 0.34);
   /* Semantic feedback */
   --status-ok-bg: #14532d;
   --status-ok-fg: #86efac;
@@ -68,9 +76,82 @@
   --status-err-fg: #fca5a5;
   --status-warn-bg: #451a03;
   --status-warn-fg: #fde68a;
-  --focus-ring: #fb923c;
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a9a6b3' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --focus-ring: #9b7fff;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a6a9c2' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
+}
+
+/* Accent Theme Presets (60-30-10 compliant, WCAG >= 4.5:1) */
+:root[data-accent="terracotta"] {
+  --accent: #c2410c;
+  --accent-hover: #9a3412;
+  --accent-ink: #ffffff;
+  --accent-ring: #c2410c;
+  --spotlight-color: rgba(194, 65, 12, 0.24);
+  --focus-ring: #c2410c;
+}
+
+:root[data-theme="dark"][data-accent="terracotta"] {
+  --accent: #fb923c;
+  --accent-hover: #fdba74;
+  --accent-ink: #0d0e17;
+  --accent-ring: #fb923c;
+  --spotlight-color: rgba(251, 146, 60, 0.28);
+  --focus-ring: #fb923c;
+}
+
+:root[data-accent="emerald"] {
+  --accent: #047857;
+  --accent-hover: #065f46;
+  --accent-ink: #ffffff;
+  --accent-ring: #047857;
+  --spotlight-color: rgba(4, 120, 87, 0.24);
+  --focus-ring: #047857;
+}
+
+:root[data-theme="dark"][data-accent="emerald"] {
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-ink: #0d0e17;
+  --accent-ring: #34d399;
+  --spotlight-color: rgba(52, 211, 153, 0.28);
+  --focus-ring: #34d399;
+}
+
+:root[data-accent="ocean"] {
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-ink: #ffffff;
+  --accent-ring: #1d4ed8;
+  --spotlight-color: rgba(29, 78, 216, 0.24);
+  --focus-ring: #1d4ed8;
+}
+
+:root[data-theme="dark"][data-accent="ocean"] {
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-ink: #0d0e17;
+  --accent-ring: #60a5fa;
+  --spotlight-color: rgba(96, 165, 250, 0.28);
+  --focus-ring: #60a5fa;
+}
+
+:root[data-accent="coral"] {
+  --accent: #dc2626;
+  --accent-hover: #b91c1c;
+  --accent-ink: #ffffff;
+  --accent-ring: #dc2626;
+  --spotlight-color: rgba(220, 38, 38, 0.24);
+  --focus-ring: #dc2626;
+}
+
+:root[data-theme="dark"][data-accent="coral"] {
+  --accent: #ff806b;
+  --accent-hover: #ffa191;
+  --accent-ink: #0d0e17;
+  --accent-ring: #ff806b;
+  --spotlight-color: rgba(255, 128, 107, 0.3);
+  --focus-ring: #ff806b;
 }
 
 @layer base {

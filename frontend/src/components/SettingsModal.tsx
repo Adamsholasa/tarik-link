@@ -10,6 +10,7 @@ import { AnimatePresence, motion, useDragControls } from 'framer-motion';
 
 import { ApiError, checkHealth } from '../services/apiClient';
 import type {
+  AccentThemeId,
   AppSettings,
   AudioBitrate,
   AudioFormat,
@@ -80,6 +81,20 @@ const FILENAME_STYLE_OPTIONS: ReadonlyArray<{ value: FilenameStyle; label: strin
   { value: 'nerdy', label: 'Nerdy (Judul (720p, platform, id).mp4)' },
 ];
 
+const ACCENT_PRESETS: ReadonlyArray<{
+  id: AccentThemeId;
+  label: string;
+  lightHex: string;
+  darkHex: string;
+  secondaryHex?: string;
+}> = [
+  { id: 'sholix', label: 'SHOLIX Purple', lightHex: '#623CEA', darkHex: '#9B7FFF', secondaryHex: '#C7F36B' },
+  { id: 'terracotta', label: 'Warm Terracotta', lightHex: '#C2410C', darkHex: '#FB923C' },
+  { id: 'emerald', label: 'Emerald', lightHex: '#047857', darkHex: '#34D399' },
+  { id: 'ocean', label: 'Ocean Blue', lightHex: '#1D4ED8', darkHex: '#60A5FA' },
+  { id: 'coral', label: 'Coral', lightHex: '#DC2626', darkHex: '#FF806B' },
+];
+
 export function SettingsModal({
   isOpen,
   settings,
@@ -97,6 +112,7 @@ export function SettingsModal({
   const [audioBitrate, setAudioBitrate] = useState<AudioBitrate>(settings.audioBitrate);
   const [filenameStyle, setFilenameStyle] = useState<FilenameStyle>(settings.filenameStyle);
   const [forceProxy, setForceProxy] = useState<boolean>(settings.forceProxy);
+  const [accentTheme, setAccentTheme] = useState<AccentThemeId>(settings.accentTheme);
   const [testState, setTestState] = useState<TestState>({ kind: 'idle' });
   const [holdProgress, setHoldProgress] = useState(0);
   const [isHolding, setIsHolding] = useState(false);
@@ -138,6 +154,7 @@ export function SettingsModal({
     setAudioBitrate(settings.audioBitrate);
     setFilenameStyle(settings.filenameStyle);
     setForceProxy(settings.forceProxy);
+    setAccentTheme(settings.accentTheme);
     setTestState({ kind: 'idle' });
     setClearedNotice(false);
     stopHold(true);
@@ -148,18 +165,23 @@ export function SettingsModal({
     return () => window.cancelAnimationFrame(frame);
   }, [isOpen, settings, stopHold]);
 
+  const handleCancel = useCallback(() => {
+    document.documentElement.setAttribute('data-accent', settings.accentTheme || 'sholix');
+    onClose();
+  }, [onClose, settings.accentTheme]);
+
   useEffect(() => {
     if (!isOpen) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        handleCancel();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [handleCancel, isOpen]);
 
   useEffect(() => {
     return () => stopHold(true);
@@ -235,8 +257,14 @@ export function SettingsModal({
       audioBitrate,
       filenameStyle,
       forceProxy,
+      accentTheme,
     });
     onClose();
+  };
+
+  const handleSelectAccent = (nextAccent: AccentThemeId) => {
+    setAccentTheme(nextAccent);
+    document.documentElement.setAttribute('data-accent', nextAccent);
   };
 
   const bitrateInactive = audioFormat === 'best' || audioFormat === 'wav';
@@ -252,7 +280,7 @@ export function SettingsModal({
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
-              onClose();
+              handleCancel();
             }
           }}
         >
@@ -268,7 +296,7 @@ export function SettingsModal({
             dragElastic={{ top: 0.04, bottom: 0.45 }}
             onDragEnd={(_event, info) => {
               if (info.offset.y > 90 || info.velocity.y > 450) {
-                onClose();
+                handleCancel();
               }
             }}
             initial={{ y: 40, scale: 0.98 }}
@@ -299,7 +327,7 @@ export function SettingsModal({
                 <motion.button
                   whileTap={{ scale: 0.94 }}
                   type="button"
-                  onClick={onClose}
+                  onClick={handleCancel}
                   aria-label="Tutup Pengaturan"
                   className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                 >
@@ -507,6 +535,56 @@ export function SettingsModal({
                 </select>
               </div>
 
+              <div className="space-y-2.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] px-3.5 py-3">
+                <div>
+                  <span className="block text-sm font-semibold text-[var(--text-primary)]">
+                    Tema Aksen Warna (60-30-10)
+                  </span>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Pilih warna aksen untuk tombol utama, tab aktif, dan cincin fokus.
+                  </p>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Pilih tema aksen warna"
+                  className="flex flex-wrap gap-2.5"
+                >
+                  {ACCENT_PRESETS.map((preset) => {
+                    const selected = accentTheme === preset.id;
+                    const swatchColor = settings.theme === 'dark' ? preset.darkHex : preset.lightHex;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={selected}
+                        aria-label={`Aksen ${preset.label}`}
+                        title={preset.label}
+                        onClick={() => handleSelectAccent(preset.id)}
+                        className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                          selected
+                            ? 'border-[var(--accent)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                            : 'border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            background: preset.secondaryHex
+                              ? `linear-gradient(135deg, ${swatchColor} 62%, ${preset.secondaryHex} 62%)`
+                              : swatchColor,
+                          }}
+                          className={`inline-block h-5 w-5 shrink-0 rounded-full border border-black/15 ${
+                            selected ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-surface)]' : ''
+                          }`}
+                        />
+                        <span>{preset.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] px-3.5 py-2.5">
                 <div className="min-w-0">
                   <span
@@ -576,7 +654,7 @@ export function SettingsModal({
                 <motion.button
                   whileTap={{ scale: 0.96 }}
                   type="button"
-                  onClick={onClose}
+                  onClick={handleCancel}
                   className="min-h-[46px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                 >
                   Batal

@@ -1,4 +1,5 @@
 import type {
+  AccentThemeId,
   AppSettings,
   AudioBitrate,
   AudioFormat,
@@ -10,6 +11,7 @@ import type {
 } from '../types/api';
 
 const SETTINGS_KEY = 'uld_settings_v1';
+const ACCENT_THEME_KEY = 'sholix_accent_theme_v1';
 const HISTORY_KEY = 'uld_history_v1';
 const MAX_HISTORY_ITEMS = 50;
 
@@ -30,6 +32,35 @@ const VALID_AUDIO_FORMATS: readonly AudioFormat[] = ['best', 'mp3', 'm4a', 'opus
 const VALID_AUDIO_BITRATES: readonly AudioBitrate[] = ['128', '192', '320'];
 const VALID_FILENAME_STYLES: readonly FilenameStyle[] = ['classic', 'pretty', 'basic', 'nerdy'];
 const VALID_THEMES: readonly ThemePreference[] = ['light', 'dark'];
+const VALID_ACCENT_THEMES: readonly AccentThemeId[] = [
+  'sholix',
+  'terracotta',
+  'emerald',
+  'ocean',
+  'coral',
+];
+
+export function getAccentTheme(): AccentThemeId {
+  try {
+    const raw = window.localStorage.getItem(ACCENT_THEME_KEY) as AccentThemeId | null;
+    if (raw && VALID_ACCENT_THEMES.includes(raw)) {
+      return raw;
+    }
+  } catch {
+    // Ignore storage read errors cleanly.
+  }
+  return 'sholix';
+}
+
+export function saveAccentTheme(accent: AccentThemeId): AccentThemeId {
+  const safe = VALID_ACCENT_THEMES.includes(accent) ? accent : 'sholix';
+  try {
+    window.localStorage.setItem(ACCENT_THEME_KEY, safe);
+  } catch {
+    // Ignore storage write errors cleanly.
+  }
+  return safe;
+}
 
 export function normalizeBackendUrl(raw: string): string {
   const trimmed = raw.trim();
@@ -55,6 +86,7 @@ function getDefaultSettings(): AppSettings {
     filenameStyle: 'pretty',
     forceProxy: false,
     theme: 'light',
+    accentTheme: getAccentTheme(),
   };
 }
 
@@ -94,6 +126,12 @@ export function getSettings(): AppSettings {
       forceProxy: typeof parsed.forceProxy === 'boolean' ? parsed.forceProxy : defaults.forceProxy,
       theme:
         parsed.theme && VALID_THEMES.includes(parsed.theme) ? parsed.theme : defaults.theme,
+      accentTheme:
+        defaults.accentTheme !== 'sholix'
+          ? defaults.accentTheme
+          : parsed.accentTheme && VALID_ACCENT_THEMES.includes(parsed.accentTheme)
+            ? parsed.accentTheme
+            : 'sholix',
     };
   } catch {
     return defaults;
@@ -102,6 +140,10 @@ export function getSettings(): AppSettings {
 
 export function saveSettings(partial: Partial<AppSettings>): AppSettings {
   const current = getSettings();
+  const resolvedAccent =
+    partial.accentTheme && VALID_ACCENT_THEMES.includes(partial.accentTheme)
+      ? saveAccentTheme(partial.accentTheme)
+      : current.accentTheme;
   const next: AppSettings = {
     ...current,
     ...partial,
@@ -110,6 +152,7 @@ export function saveSettings(partial: Partial<AppSettings>): AppSettings {
         ? normalizeBackendUrl(partial.backendUrl)
         : current.backendUrl,
     apiKey: partial.apiKey !== undefined ? partial.apiKey.trim() : current.apiKey,
+    accentTheme: resolvedAccent,
   };
   try {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));

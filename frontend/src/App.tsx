@@ -171,11 +171,12 @@ export default function App() {
     } else {
       root.removeAttribute('data-theme');
     }
+    root.setAttribute('data-accent', settings.accentTheme || 'sholix');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', settings.theme === 'dark' ? '#0B0B0D' : '#F6F4EF');
+      metaTheme.setAttribute('content', settings.theme === 'dark' ? '#0D0E17' : '#F5F3EE');
     }
-  }, [settings.theme]);
+  }, [settings.accentTheme, settings.theme]);
 
   const applyThemeDirect = useCallback(() => {
     const nextTheme = settings.theme === 'dark' ? 'light' : 'dark';
