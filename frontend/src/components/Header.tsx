@@ -13,6 +13,8 @@ export type BackendConnectionState =
 interface HeaderProps {
   connection: BackendConnectionState;
   theme: ThemePreference;
+  heading?: string;
+  subheading?: string;
   onToggleTheme: (event: MouseEvent<HTMLButtonElement>) => void;
   onOpenSettings: () => void;
   onRefreshHealth: () => void;
@@ -21,6 +23,8 @@ interface HeaderProps {
 export function Header({
   connection,
   theme,
+  heading = 'Universal Link Downloader',
+  subheading = 'Analisis tautan dan unduh media publik dari satu layar',
   onToggleTheme,
   onOpenSettings,
   onRefreshHealth,
@@ -50,10 +54,10 @@ export function Header({
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="min-w-0">
           <h1 className="truncate text-base font-bold tracking-tight text-[var(--text-primary)] sm:text-lg">
-            Universal Link Downloader
+            {heading}
           </h1>
           <p className="hidden text-xs text-[var(--text-secondary)] sm:block">
-            Analisis tautan dan unduh media publik dari satu layar
+            {subheading}
           </p>
         </div>
 

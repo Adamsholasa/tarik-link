@@ -1,0 +1,236 @@
+import type { RefObject } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Coins,
+  Download,
+  LayoutGrid,
+  Palette,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Calculator,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+import { TOOL_CATEGORIES, type ToolCategory } from '../tools/registry';
+
+export type ShellRoute =
+  | { kind: 'downloader' }
+  | { kind: 'tools'; category: 'all' | ToolCategory }
+  | { kind: 'tool'; toolId: string };
+
+interface AppSidebarProps {
+  route: ShellRoute;
+  activeToolCategory: ToolCategory | null;
+  collapsed: boolean;
+  searchQuery: string;
+  searchInputRef: RefObject<HTMLInputElement | null>;
+  onToggleCollapse: () => void;
+  onNavigateDownloader: () => void;
+  onNavigateTools: (category: 'all' | ToolCategory) => void;
+  onSearchChange: (value: string) => void;
+  onOpenSettings: () => void;
+}
+
+const CATEGORY_ICONS: Record<ToolCategory, LucideIcon> = {
+  maker: SlidersHorizontal,
+  dev: Palette,
+  utility: Calculator,
+  islamic: Coins,
+};
+
+export function AppSidebar({
+  route,
+  activeToolCategory,
+  collapsed,
+  searchQuery,
+  searchInputRef,
+  onToggleCollapse,
+  onNavigateDownloader,
+  onNavigateTools,
+  onSearchChange,
+  onOpenSettings,
+}: AppSidebarProps) {
+  const isDownloader = route.kind === 'downloader';
+  const isAllTools = route.kind === 'tools' && route.category === 'all';
+
+  return (
+    <aside
+      aria-label="Sidebar navigasi aplikasi"
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-[var(--border-soft)] bg-[var(--bg-surface)] transition-[width] duration-200 lg:flex ${
+        collapsed ? 'w-[76px]' : 'w-64'
+      }`}
+    >
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-soft)] px-3.5">
+        {!collapsed && (
+          <div className="min-w-0">
+            <span className="block truncate text-sm font-bold tracking-tight text-[var(--text-primary)]">
+              Tarik-Link
+            </span>
+            <span className="block truncate text-[11px] font-medium text-[var(--text-secondary)]">
+              Downloader & Tools
+            </span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Lebarkan sidebar navigasi' : 'Ciutkan sidebar navigasi'}
+          title={collapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}
+          className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] ${
+            collapsed ? 'mx-auto' : ''
+          }`}
+        >
+          {collapsed ? (
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      <div className="p-3">
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={() => {
+              onToggleCollapse();
+              window.requestAnimationFrame(() => searchInputRef.current?.focus());
+            }}
+            aria-label="Cari tool (Ctrl+K)"
+            title="Cari tool (Ctrl+K)"
+            className="mx-auto flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : (
+          <div className="relative">
+            <label htmlFor="sidebar-tool-search" className="sr-only">
+              Cari tool cepat
+            </label>
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchInputRef}
+              id="sidebar-tool-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                onSearchChange(e.target.value);
+                if (route.kind !== 'tools') {
+                  onNavigateTools('all');
+                }
+              }}
+              onFocus={() => {
+                if (route.kind !== 'tools' && searchQuery.trim()) {
+                  onNavigateTools('all');
+                }
+              }}
+              placeholder="Cari tool (Ctrl+K)"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] py-2 pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+            />
+          </div>
+        )}
+      </div>
+
+      <nav aria-label="Navigasi desktop" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+        {!collapsed && (
+          <p className="mb-1.5 px-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+            Utama
+          </p>
+        )}
+        <ul className="space-y-1">
+          <li>
+            <button
+              type="button"
+              onClick={onNavigateDownloader}
+              aria-current={isDownloader ? 'page' : undefined}
+              aria-label="Downloader"
+              title="Downloader"
+              className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition-colors ${
+                isDownloader
+                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                  : 'border-transparent text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+              } ${collapsed ? 'justify-center px-0' : ''}`}
+            >
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span className="truncate">Downloader</span>}
+            </button>
+          </li>
+
+          <li>
+            <button
+              type="button"
+              onClick={() => onNavigateTools('all')}
+              aria-current={isAllTools ? 'page' : undefined}
+              aria-label="Semua Tools"
+              title="Semua Tools"
+              className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition-colors ${
+                isAllTools
+                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                  : 'border-transparent text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+              } ${collapsed ? 'justify-center px-0' : ''}`}
+            >
+              <LayoutGrid className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span className="truncate">Semua Tools</span>}
+            </button>
+          </li>
+        </ul>
+
+        {!collapsed && (
+          <p className="mb-1.5 mt-5 px-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+            Kategori
+          </p>
+        )}
+        <ul className={`space-y-1 ${collapsed ? 'mt-4 border-t border-[var(--border-soft)] pt-3' : ''}`}>
+          {TOOL_CATEGORIES.map((cat) => {
+            const Icon = CATEGORY_ICONS[cat.id];
+            const isActive =
+              (route.kind === 'tools' && route.category === cat.id) ||
+              (route.kind === 'tool' && activeToolCategory === cat.id);
+
+            return (
+              <li key={cat.id}>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTools(cat.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-label={cat.label}
+                  title={cat.label}
+                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition-colors ${
+                    isActive
+                      ? 'border-[var(--accent)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                  } ${collapsed ? 'justify-center px-0' : ''}`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {!collapsed && <span className="truncate">{cat.label}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="shrink-0 border-t border-[var(--border-soft)] p-3">
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          aria-label="Pengaturan & Preset"
+          title="Pengaturan & Preset"
+          className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] ${
+            collapsed ? 'justify-center px-0' : ''
+          }`}
+        >
+          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {!collapsed && <span className="truncate">Pengaturan</span>}
+        </button>
+      </div>
+    </aside>
+  );
+}

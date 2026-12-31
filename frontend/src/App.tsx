@@ -2,17 +2,22 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import { flushSync } from 'react-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 
+import { AppSidebar, type ShellRoute } from './components/AppSidebar';
 import { FloatingStatusPill } from './components/FloatingStatusPill';
 import { Header, type BackendConnectionState } from './components/Header';
 import { HistoryList } from './components/HistoryList';
 import { AlertIcon } from './components/Icons';
 import { JobProgress } from './components/JobProgress';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { PreviewCard } from './components/PreviewCard';
 import { PreviewSkeleton } from './components/PreviewSkeleton';
 import { SettingsModal } from './components/SettingsModal';
 import { modeToQuickTab, UrlInputCard, type QuickTabId } from './components/UrlInputCard';
 import { useDownloadJob, type CompletedDownloadRecord } from './hooks/useDownloadJob';
-import { useShareTarget } from './hooks/useShareTarget';
+import { extractHashUrl, useShareTarget } from './hooks/useShareTarget';
+import { ToolsCatalog } from './tools/components/ToolsCatalog';
+import { ToolViewWrapper } from './tools/components/ToolViewWrapper';
+import { findToolById, TOOL_CATEGORIES, type ToolCategory } from './tools/registry';
 import { ApiError, checkHealth, inspectUrl } from './services/apiClient';
 import {
   addHistoryItem,
@@ -65,10 +70,59 @@ function persistHistorySnapshot(items: HistoryItem[]): void {
   }
 }
 
+const VALID_CATEGORIES = new Set<string>(TOOL_CATEGORIES.map((c) => c.id));
+
+function parseAppRouteFromHash(hash: string): ShellRoute {
+  if (!hash || hash === '#' || hash === '#/' || hash === '#downloader') {
+    return { kind: 'downloader' };
+  }
+  if (extractHashUrl(hash)) {
+    return { kind: 'downloader' };
+  }
+
+  const trimmed = hash.replace(/^#\/?/, '');
+  if (trimmed === 'tools') {
+    return { kind: 'tools', category: 'all' };
+  }
+  if (trimmed.startsWith('tools/')) {
+    const rawCat = trimmed.slice('tools/'.length);
+    if (VALID_CATEGORIES.has(rawCat)) {
+      return { kind: 'tools', category: rawCat as ToolCategory };
+    }
+    return { kind: 'tools', category: 'all' };
+  }
+  if (trimmed.startsWith('tool/')) {
+    const toolId = trimmed.slice('tool/'.length);
+    if (findToolById(toolId)) {
+      return { kind: 'tool', toolId };
+    }
+    return { kind: 'tools', category: 'all' };
+  }
+  return { kind: 'downloader' };
+}
+
+function routeToHash(route: ShellRoute): string {
+  if (route.kind === 'downloader') {
+    return '';
+  }
+  if (route.kind === 'tools') {
+    return route.category === 'all' ? '#tools' : `#tools/${route.category}`;
+  }
+  return `#tool/${route.toolId}`;
+}
+
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => getSettings());
   const [history, setHistory] = useState<HistoryItem[]>(() => getHistory());
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const [route, setRoute] = useState<ShellRoute>(() =>
+    typeof window !== 'undefined' ? parseAppRouteFromHash(window.location.hash) : { kind: 'downloader' },
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [toolSearch, setToolSearch] = useState('');
+  const sidebarSearchRef = useRef<HTMLInputElement | null>(null);
+  const catalogSearchRef = useRef<HTMLInputElement | null>(null);
 
   const [connection, setConnection] = useState<BackendConnectionState>(() =>
     getSettings().backendUrl ? { status: 'checking' } : { status: 'unconfigured' },
@@ -306,6 +360,7 @@ export default function App() {
   );
 
   const handleSharedUrl = useCallback((sharedUrl: string) => {
+    setRoute({ kind: 'downloader' });
     setUrl(sharedUrl);
     setInspectError(null);
     setErrorNeedsSettings(false);
@@ -313,6 +368,63 @@ export default function App() {
   }, []);
 
   useShareTarget(handleSharedUrl);
+
+  const navigateTo = useCallback((nextRoute: ShellRoute) => {
+    setRoute(nextRoute);
+    const targetHash = routeToHash(nextRoute);
+    if (typeof window !== 'undefined') {
+      if (!targetHash) {
+        if (window.location.hash) {
+          window.history.pushState(null, '', `${window.location.pathname}${window.location.search}`);
+        }
+      } else if (window.location.hash !== targetHash) {
+        window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncFromLocation = () => {
+      setRoute(parseAppRouteFromHash(window.location.hash));
+    };
+    window.addEventListener('hashchange', syncFromLocation);
+    window.addEventListener('popstate', syncFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', syncFromLocation);
+      window.removeEventListener('popstate', syncFromLocation);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (window.innerWidth >= 1024) {
+          setSidebarCollapsed(false);
+          window.requestAnimationFrame(() => sidebarSearchRef.current?.focus());
+        } else {
+          navigateTo({ kind: 'tools', category: 'all' });
+          window.requestAnimationFrame(() => catalogSearchRef.current?.focus());
+        }
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [navigateTo]);
+
+  useEffect(() => {
+    if (route.kind === 'tool') {
+      const found = findToolById(route.toolId);
+      document.title = found
+        ? `${found.name} | Universal Link Downloader`
+        : 'Katalog Tools | Universal Link Downloader';
+    } else if (route.kind === 'tools') {
+      document.title = 'Katalog Tools | Universal Link Downloader';
+    } else {
+      document.title = 'Universal Link Downloader';
+    }
+  }, [route]);
 
   useEffect(() => {
     const pendingUrl = pendingShareInspectRef.current;
@@ -426,144 +538,205 @@ export default function App() {
     setHistory(clearHistory());
   };
 
+  const activeTool = route.kind === 'tool' ? findToolById(route.toolId) : undefined;
   const showOfflineBanner =
-    connection.status === 'unconfigured' || connection.status === 'offline';
+    route.kind === 'downloader' &&
+    (connection.status === 'unconfigured' || connection.status === 'offline');
+
+  const headerHeading =
+    route.kind === 'downloader' ? 'Universal Link Downloader' : 'Tarik-Link · Tools';
+
+  const headerSubheading =
+    route.kind === 'downloader'
+      ? 'Analisis tautan dan unduh media publik dari satu layar'
+      : 'Alat bantu cepat langsung di browser perangkat Anda';
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-dvh flex-col bg-[var(--bg-ground)] text-[var(--text-primary)]">
-        <Header
-          connection={connection}
-          theme={settings.theme}
-          onToggleTheme={handleToggleTheme}
+      <div className="flex min-h-dvh bg-[var(--bg-ground)] text-[var(--text-primary)]">
+        <AppSidebar
+          route={route}
+          activeToolCategory={activeTool?.category ?? null}
+          collapsed={sidebarCollapsed}
+          searchQuery={toolSearch}
+          searchInputRef={sidebarSearchRef}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+          onNavigateDownloader={() => navigateTo({ kind: 'downloader' })}
+          onNavigateTools={(cat) => navigateTo({ kind: 'tools', category: cat })}
+          onSearchChange={setToolSearch}
           onOpenSettings={() => setSettingsOpen(true)}
-          onRefreshHealth={() => void refreshHealth(settings)}
         />
 
-        <FloatingStatusPill job={job} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Header
+            connection={connection}
+            theme={settings.theme}
+            heading={headerHeading}
+            subheading={headerSubheading}
+            onToggleTheme={handleToggleTheme}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onRefreshHealth={() => void refreshHealth(settings)}
+          />
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-7">
-          {showOfflineBanner && (
-            <div
-              role="status"
-              className="mb-5 flex flex-col gap-3 rounded-2xl border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] p-4 text-[var(--status-warn-fg)] sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-2.5">
-                <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
-                <div className="min-w-0 text-sm">
-                  <p className="font-bold">
-                    {connection.status === 'unconfigured'
-                      ? 'Server unduhan belum terhubung'
-                      : 'Server sedang Offline'}
-                  </p>
-                  <p className="mt-0.5 text-xs sm:text-sm">
-                    {connection.status === 'unconfigured'
-                      ? 'Hubungkan ke backend Hugging Face Spaces atau server Anda lewat menu Pengaturan.'
-                      : connection.message}
-                  </p>
+          <FloatingStatusPill job={job} />
+
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 sm:px-6 sm:pt-7 lg:pb-12">
+            {showOfflineBanner && (
+              <div
+                role="status"
+                className="mb-5 flex flex-col gap-3 rounded-2xl border border-[var(--status-warn-fg)] bg-[var(--status-warn-bg)] p-4 text-[var(--status-warn-fg)] sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
+                  <div className="min-w-0 text-sm">
+                    <p className="font-bold">
+                      {connection.status === 'unconfigured'
+                        ? 'Server unduhan belum terhubung'
+                        : 'Server sedang Offline'}
+                    </p>
+                    <p className="mt-0.5 text-xs sm:text-sm">
+                      {connection.status === 'unconfigured'
+                        ? 'Hubungkan ke backend Hugging Face Spaces atau server Anda lewat menu Pengaturan.'
+                        : connection.message}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {connection.status === 'offline' && (
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {connection.status === 'offline' && (
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
+                      type="button"
+                      onClick={() => void refreshHealth(settings)}
+                      className="min-h-[44px] rounded-xl border border-current px-3.5 text-xs font-bold hover:opacity-85"
+                    >
+                      Cek Ulang
+                    </motion.button>
+                  )}
                   <motion.button
                     whileTap={{ scale: 0.96 }}
                     type="button"
-                    onClick={() => void refreshHealth(settings)}
-                    className="min-h-[44px] rounded-xl border border-current px-3.5 text-xs font-bold hover:opacity-85"
+                    onClick={() => setSettingsOpen(true)}
+                    className="min-h-[44px] rounded-xl bg-[var(--status-warn-fg)] px-4 text-xs font-bold text-[var(--status-warn-bg)] hover:opacity-90"
                   >
-                    Cek Ulang
+                    Atur URL Backend
                   </motion.button>
-                )}
-                <motion.button
-                  whileTap={{ scale: 0.96 }}
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="min-h-[44px] rounded-xl bg-[var(--status-warn-fg)] px-4 text-xs font-bold text-[var(--status-warn-bg)] hover:opacity-90"
-                >
-                  Atur URL Backend
-                </motion.button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12 lg:items-start">
-            <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
-              <UrlInputCard
-                url={url}
-                activeTab={activeTab}
-                isInspecting={isInspecting}
-                isQuickBusy={isDownloading}
-                inspectError={inspectError}
-                errorNeedsSettings={errorNeedsSettings}
-                shakeKey={shakeKey}
-                onUrlChange={(value) => {
-                  pendingShareInspectRef.current = null;
-                  setUrl(value);
-                  if (inspectError) setInspectError(null);
-                }}
-                onTabChange={setActiveTab}
-                onSubmitInspect={() => void handleInspect()}
-                onQuickDownload={(targetUrl) => void handleInspect(targetUrl, { autoDownloadAfter: true })}
-                onOpenSettings={() => setSettingsOpen(true)}
+            {route.kind === 'downloader' ? (
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12 lg:items-start">
+                <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
+                  <UrlInputCard
+                    url={url}
+                    activeTab={activeTab}
+                    isInspecting={isInspecting}
+                    isQuickBusy={isDownloading}
+                    inspectError={inspectError}
+                    errorNeedsSettings={errorNeedsSettings}
+                    shakeKey={shakeKey}
+                    onUrlChange={(value) => {
+                      pendingShareInspectRef.current = null;
+                      setUrl(value);
+                      if (inspectError) setInspectError(null);
+                    }}
+                    onTabChange={setActiveTab}
+                    onSubmitInspect={() => void handleInspect()}
+                    onQuickDownload={(targetUrl) => void handleInspect(targetUrl, { autoDownloadAfter: true })}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                  />
+
+                  <JobProgress
+                    job={job}
+                    onReset={resetJob}
+                    onRetry={preview ? handleStartDownload : undefined}
+                    onRetryWithProxy={retryWithProxy}
+                  />
+
+                  <AnimatePresence mode="wait">
+                    {isInspecting ? (
+                      <motion.div
+                        key="preview-skeleton"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.16 }}
+                      >
+                        <PreviewSkeleton />
+                      </motion.div>
+                    ) : preview ? (
+                      <motion.div
+                        key={`preview-${inspectedUrl}`}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <PreviewCard
+                          preview={preview}
+                          selectedFormatId={selectedFormatId}
+                          noWatermark={noWatermark}
+                          isDownloading={isDownloading}
+                          jobPhase={job.phase}
+                          jobProgress={job.progress}
+                          onSelectFormat={setSelectedFormatId}
+                          onToggleNoWatermark={setNoWatermark}
+                          onStartDownload={handleStartDownload}
+                        />
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
+
+                <aside className="min-w-0 lg:col-span-5" aria-label="Riwayat unduhan tersimpan">
+                  <HistoryList
+                    items={history}
+                    onReuseUrl={handleReuseUrl}
+                    onRemoveItem={handleRemoveHistoryItem}
+                  />
+                </aside>
+              </div>
+            ) : route.kind === 'tools' ? (
+              <ToolsCatalog
+                selectedCategory={route.category}
+                searchQuery={toolSearch}
+                catalogSearchRef={catalogSearchRef}
+                onSelectCategory={(cat) => navigateTo({ kind: 'tools', category: cat })}
+                onSearchChange={setToolSearch}
+                onOpenTool={(toolId) => navigateTo({ kind: 'tool', toolId })}
               />
-
-              <JobProgress
-                job={job}
-                onReset={resetJob}
-                onRetry={preview ? handleStartDownload : undefined}
-                onRetryWithProxy={retryWithProxy}
+            ) : activeTool ? (
+              <ToolViewWrapper
+                tool={activeTool}
+                onBackToCatalog={() => navigateTo({ kind: 'tools', category: activeTool.category })}
+                onGoDownloader={() => navigateTo({ kind: 'downloader' })}
               />
-
-              <AnimatePresence mode="wait">
-                {isInspecting ? (
-                  <motion.div
-                    key="preview-skeleton"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.16 }}
-                  >
-                    <PreviewSkeleton />
-                  </motion.div>
-                ) : preview ? (
-                  <motion.div
-                    key={`preview-${inspectedUrl}`}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <PreviewCard
-                      preview={preview}
-                      selectedFormatId={selectedFormatId}
-                      noWatermark={noWatermark}
-                      isDownloading={isDownloading}
-                      jobPhase={job.phase}
-                      jobProgress={job.progress}
-                      onSelectFormat={setSelectedFormatId}
-                      onToggleNoWatermark={setNoWatermark}
-                      onStartDownload={handleStartDownload}
-                    />
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
-            </div>
-
-            <aside className="min-w-0 lg:col-span-5" aria-label="Riwayat unduhan tersimpan">
-              <HistoryList
-                items={history}
-                onReuseUrl={handleReuseUrl}
-                onRemoveItem={handleRemoveHistoryItem}
+            ) : (
+              <ToolsCatalog
+                selectedCategory="all"
+                searchQuery={toolSearch}
+                catalogSearchRef={catalogSearchRef}
+                onSelectCategory={(cat) => navigateTo({ kind: 'tools', category: cat })}
+                onSearchChange={setToolSearch}
+                onOpenTool={(toolId) => navigateTo({ kind: 'tool', toolId })}
               />
-            </aside>
-          </div>
-        </main>
+            )}
+          </main>
 
-        <footer className="border-t border-[var(--border-soft)] px-4 py-4 text-center text-xs text-[var(--text-secondary)]">
-          Universal Link Downloader · Hanya untuk tautan media dan file publik tanpa DRM.
-        </footer>
+          <footer className="mb-[calc(64px+env(safe-area-inset-bottom))] border-t border-[var(--border-soft)] px-4 py-4 text-center text-xs text-[var(--text-secondary)] lg:mb-0">
+            Universal Link Downloader · Tautan media publik tanpa DRM & utilitas client-side.
+          </footer>
+        </div>
 
-        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+        <MobileBottomNav
+          route={route}
+          settingsOpen={settingsOpen}
+          onNavigateDownloader={() => navigateTo({ kind: 'downloader' })}
+          onNavigateTools={() => navigateTo({ kind: 'tools', category: 'all' })}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 lg:bottom-4">
           <AnimatePresence>
             {undoRecord && (
               <motion.div

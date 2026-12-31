@@ -148,3 +148,18 @@ universal-downloader/
 3. **Setup Frontend PWA:** Bangun antarmuka satu layar (`UrlInputCard`, `PreviewCard`, `JobProgress`, `SettingsModal`) dan hubungkan ke URL tunnel Colab.
 4. **Lengkapi Engine Tambahan:** Tambahkan `direct_service.py` (link file langsung) dan `gallery_service.py` (gambar/carousel).
 5. **Aktivasi PWA & Pengujian Mobile:** Uji *install* PWA dan fitur *Share Target* di Android Chrome, serta pastikan file sementara benar-benar terhapus setelah unduhan selesai.
+
+## 11. Modular App Shell & Katalog Tools (Tahap 1 Client-Side)
+
+Frontend dikembangkan menjadi Modular Multi-Tool Web App (PWA) bergaya Warm Paper Bento tanpa mengubah backend maupun alur core Downloader pada halaman default (`/`):
+
+* **Navigasi Responsif (`AppSidebar` + `MobileBottomNav`):**
+  * Desktop (`>= 1024px`): Sidebar kiri collapsible dengan menu `Downloader`, `Semua Tools`, filter kategori (`Maker`, `Dev & Teks`, `Utilitas`, `Islami`), dan pencarian cepat (`Ctrl+K`).
+  * Mobile (`< 1024px`): Bottom Navigation Bar (`Downloader`, `Tools`, `Pengaturan`) dengan jarak aman safe-area bawah dan filter kategori horizontal di katalog Tools.
+  * SPA Hash Routing: `#tools`, `#tools/<kategori>`, dan `#tool/<id>`, sementara hash `#https://...` tetap diprioritaskan `useShareTarget.ts` untuk membuka Downloader dan mengisi tautan otomatis.
+* **Lazy Registry (`frontend/src/tools/registry.ts`):** Setiap tool didaftarkan dengan metadata dan dimuat via `React.lazy(...)` agar bundle awal halaman Downloader tetap ringan.
+* **Katalog 10 Tool Client-Side (100% di Browser):**
+  * **Maker:** `QR Code Generator` (teks/URL/Wi-Fi, PNG/SVG), `Brat Text Generator` (HTML5 Canvas PNG), `Photo Enhancer (Canvas HD)` (sharpen, kontras, kecerahan, upscale 2x, slider Before/After, PNG/JPG).
+  * **Dev & Teks:** `JSON Formatter & Validator` (indent 2/4, minify, error posisi, salin), `Password & SHA-256 Generator` (`crypto.getRandomValues` & `crypto.subtle`), `Color Picker & WCAG Checker` (HEX/RGB/HSL + uji rasio AA/AAA).
+  * **Utilitas:** `Kalkulator Diskon & Cicilan` (Rupiah, hemat, cicilan per bulan), `Kalkulator BMI & Target Tabungan` (2 tab).
+  * **Islami:** `Kalkulator Zakat` (Penghasilan & Maal dengan nisab 85 gram emas yang dapat disesuaikan), `Tasbih Digital` (counter besar `>= 64px`, target 33/99/100/Bebas, konfirmasi reset, haptic opsional, dan `localStorage`).

@@ -1,0 +1,156 @@
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import {
+  Braces,
+  Calculator,
+  CircleDot,
+  Coins,
+  KeyRound,
+  Palette,
+  QrCode,
+  Scale,
+  SlidersHorizontal,
+  Type,
+  type LucideIcon,
+} from 'lucide-react';
+
+export type ToolCategory = 'maker' | 'dev' | 'utility' | 'islamic';
+
+export interface CategoryMeta {
+  id: ToolCategory;
+  label: string;
+  description: string;
+}
+
+export const TOOL_CATEGORIES: ReadonlyArray<CategoryMeta> = [
+  {
+    id: 'maker',
+    label: 'Maker',
+    description: 'Buat QR Code, gambar teks brat, dan tingkatkan kejernihan foto.',
+  },
+  {
+    id: 'dev',
+    label: 'Dev & Teks',
+    description: 'Format JSON, buat password & SHA-256, serta cek rasio kontras warna.',
+  },
+  {
+    id: 'utility',
+    label: 'Utilitas',
+    description: 'Hitung diskon, cicilan Rupiah, BMI ideal, dan target tabungan.',
+  },
+  {
+    id: 'islamic',
+    label: 'Islami',
+    description: 'Kalkulator zakat penghasilan/maal dan penghitung tasbih digital.',
+  },
+];
+
+export function getCategoryLabel(category: ToolCategory): string {
+  return TOOL_CATEGORIES.find((item) => item.id === category)?.label ?? category;
+}
+
+export interface ToolDefinition {
+  id: string;
+  name: string;
+  category: ToolCategory;
+  description: string;
+  keywords: ReadonlyArray<string>;
+  icon: LucideIcon;
+  component: LazyExoticComponent<ComponentType>;
+}
+
+export const TOOL_REGISTRY: ReadonlyArray<ToolDefinition> = [
+  {
+    id: 'qr-generator',
+    name: 'QR Code Generator',
+    category: 'maker',
+    description: 'Buat QR Code dari tautan, teks, atau Wi-Fi dengan warna kustom lalu unduh PNG atau SVG.',
+    keywords: ['qr', 'qrcode', 'barcode', 'wifi', 'png', 'svg', 'tautan'],
+    icon: QrCode,
+    component: lazy(() => import('./components/QrCodeTool')),
+  },
+  {
+    id: 'brat-generator',
+    name: 'Brat Text Generator',
+    category: 'maker',
+    description: 'Render gambar teks bergaya brat bersih langsung di Canvas dengan ukuran dan warna pilihan.',
+    keywords: ['brat', 'teks', 'canvas', 'gambar', 'meme', 'png'],
+    icon: Type,
+    component: lazy(() => import('./components/BratTextTool')),
+  },
+  {
+    id: 'photo-enhancer',
+    name: 'Photo Enhancer (Canvas HD)',
+    category: 'maker',
+    description: 'Atur ketajaman, kontras, kecerahan, dan upscale 2x foto lokal lengkap dengan slider perbandingan.',
+    keywords: ['foto', 'enhancer', 'tajam', 'hd', 'upscale', 'canvas', 'gambar', 'filter'],
+    icon: SlidersHorizontal,
+    component: lazy(() => import('./components/PhotoEnhancerTool')),
+  },
+  {
+    id: 'json-formatter',
+    name: 'JSON Formatter & Validator',
+    category: 'dev',
+    description: 'Rapikan indentasi JSON, padatkan menjadi satu baris, dan deteksi posisi error sintaks.',
+    keywords: ['json', 'format', 'minify', 'validator', 'parser', 'kode', 'dev'],
+    icon: Braces,
+    component: lazy(() => import('./components/JsonFormatterTool')),
+  },
+  {
+    id: 'password-sha256',
+    name: 'Password & SHA-256 Generator',
+    category: 'dev',
+    description: 'Buat kata sandi acak yang kuat serta hitung hash SHA-256 secara aman di browser.',
+    keywords: ['password', 'sandi', 'sha256', 'hash', 'crypto', 'keamanan'],
+    icon: KeyRound,
+    component: lazy(() => import('./components/PasswordShaTool')),
+  },
+  {
+    id: 'color-wcag',
+    name: 'Color Picker & WCAG Checker',
+    category: 'dev',
+    description: 'Konversi warna HEX, RGB, dan HSL instan serta uji rasio kontras teks AA/AAA.',
+    keywords: ['warna', 'color', 'hex', 'rgb', 'hsl', 'wcag', 'kontras', 'a11y'],
+    icon: Palette,
+    component: lazy(() => import('./components/ColorWcagTool')),
+  },
+  {
+    id: 'discount-installment',
+    name: 'Kalkulator Diskon & Cicilan',
+    category: 'utility',
+    description: 'Hitung harga akhir setelah diskon bertingkat, total hemat, dan cicilan bulanan Rupiah.',
+    keywords: ['diskon', 'promo', 'cicilan', 'rupiah', 'harga', 'kredit', 'hemat'],
+    icon: Calculator,
+    component: lazy(() => import('./components/DiscountInstallmentTool')),
+  },
+  {
+    id: 'bmi-savings',
+    name: 'Kalkulator BMI & Target Tabungan',
+    category: 'utility',
+    description: 'Cek indeks massa tubuh ideal serta estimasi waktu tercapainya target tabungan rutin.',
+    keywords: ['bmi', 'berat', 'ideal', 'tabungan', 'nabung', 'target', 'kalkulator'],
+    icon: Scale,
+    component: lazy(() => import('./components/BmiSavingsTool')),
+  },
+  {
+    id: 'zakat-calculator',
+    name: 'Kalkulator Zakat',
+    category: 'islamic',
+    description: 'Hitung Zakat Penghasilan dan Zakat Maal dengan nisab 85 gram emas yang bisa disesuaikan.',
+    keywords: ['zakat', 'maal', 'penghasilan', 'nisab', 'emas', 'islami'],
+    icon: Coins,
+    component: lazy(() => import('./components/ZakatCalculatorTool')),
+  },
+  {
+    id: 'digital-tasbih',
+    name: 'Tasbih Digital',
+    category: 'islamic',
+    description: 'Penghitung dzikir tombol besar dengan target putaran, konfirmasi reset, dan simpan otomatis.',
+    keywords: ['tasbih', 'dzikir', 'counter', 'islami', 'subhanallah', 'hitung'],
+    icon: CircleDot,
+    component: lazy(() => import('./components/DigitalTasbihTool')),
+  },
+];
+
+export function findToolById(toolId: string): ToolDefinition | undefined {
+  return TOOL_REGISTRY.find((tool) => tool.id === toolId);
+}
