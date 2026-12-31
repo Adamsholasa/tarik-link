@@ -113,14 +113,14 @@ export function ToolsCatalog({
         <div
           role="tablist"
           aria-label="Filter kategori tool"
-          className="mt-4 flex gap-2 overflow-x-auto pb-1"
+          className="scroll-snap-row mt-4 flex gap-2 overflow-x-auto pb-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={selectedCategory === 'all'}
             onClick={() => onSelectCategory('all')}
-            className={`min-h-[44px] shrink-0 rounded-xl border px-3.5 text-sm font-semibold transition-colors ${
+            className={`scroll-snap-item min-h-[44px] shrink-0 rounded-xl border px-3.5 text-sm font-semibold transition-colors ${
               selectedCategory === 'all'
                 ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
                 : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
@@ -139,7 +139,7 @@ export function ToolsCatalog({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectCategory(cat.id)}
-                className={`min-h-[44px] shrink-0 rounded-xl border px-3.5 text-sm font-semibold transition-colors ${
+                className={`scroll-snap-item min-h-[44px] shrink-0 rounded-xl border px-3.5 text-sm font-semibold transition-colors ${
                   active
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
                     : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
@@ -172,7 +172,7 @@ export function ToolsCatalog({
                       onClick={() => onOpenTool(tool.id)}
                       className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
                     >
-                      <Icon className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                      <Icon className="h-3.5 w-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
                       <span>{tool.name}</span>
                     </button>
                   );
@@ -230,61 +230,67 @@ export function ToolsCatalog({
           </button>
         </SpotlightCard>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <motion.div layout className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredTools.map((tool) => {
             const Icon = tool.icon;
             const isPinned = pinnedSet.has(tool.id);
             return (
-              <SpotlightCard key={tool.id} className="flex flex-col p-4 sm:p-5">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--accent)]">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-ground)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-                      {getCategoryLabel(tool.category)}
+              <motion.div
+                key={tool.id}
+                layout
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              >
+                <SpotlightCard className="flex h-full flex-col p-4 sm:p-5">
+                  <div className="cq-card-header flex items-start justify-between gap-2">
+                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)]">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <button
-                      type="button"
-                      aria-pressed={isPinned}
-                      aria-label={isPinned ? `Hapus favorit ${tool.name}` : `Sematkan favorit ${tool.name}`}
-                      title={isPinned ? 'Hapus dari favorit' : 'Sematkan ke favorit'}
-                      onClick={() => onTogglePin(tool.id)}
-                      className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border transition-colors ${
-                        isPinned
-                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                          : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <Star
-                        className={`h-4 w-4 ${isPinned ? 'fill-current' : ''}`}
-                        aria-hidden="true"
-                      />
-                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-ground)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+                        {getCategoryLabel(tool.category)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-pressed={isPinned}
+                        aria-label={isPinned ? `Hapus favorit ${tool.name}` : `Sematkan favorit ${tool.name}`}
+                        title={isPinned ? 'Hapus dari favorit' : 'Sematkan ke favorit'}
+                        onClick={() => onTogglePin(tool.id)}
+                        className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                          isPinned
+                            ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                            : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <Star
+                          className={`h-4 w-4 ${isPinned ? 'fill-current' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                <h3 className="mt-3.5 text-base font-bold text-[var(--text-primary)]">
-                  {tool.name}
-                </h3>
-                <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]">
-                  {tool.description}
-                </p>
+                  <h3 className="mt-3.5 text-base font-bold text-[var(--text-primary)]">
+                    {tool.name}
+                  </h3>
+                  <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {tool.description}
+                  </p>
 
-                <motion.button
-                  whileTap={{ scale: 0.97 }}
-                  type="button"
-                  onClick={() => onOpenTool(tool.id)}
-                  className="mt-4 inline-flex min-h-[44px] w-full items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
-                >
-                  <span>Buka Tool</span>
-                  <ArrowRight className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                </motion.button>
-              </SpotlightCard>
+                  <motion.button
+                    whileTap={{ scale: 0.97 }}
+                    type="button"
+                    onClick={() => onOpenTool(tool.id)}
+                    className="mt-4 inline-flex min-h-[44px] w-full items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
+                  >
+                    <span>Buka Tool</span>
+                    <ArrowRight className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+                  </motion.button>
+                </SpotlightCard>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
       )}
     </section>
   );

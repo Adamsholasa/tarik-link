@@ -5,7 +5,7 @@ import type { ActiveJobPhase } from '../hooks/useDownloadJob';
 import type { FormatOption, InspectResponse } from '../types/api';
 import { formatDuration, formatFilesize } from '../utils/formatters';
 import { CheckIcon, DownloadIcon } from './Icons';
-import { AnimatedCheckmark, RollingPercent, SpotlightCard } from './MotionPrimitives';
+import { AnimatedCheckmark, RollingPercent, SpotlightCard, SquashToggle } from './MotionPrimitives';
 
 interface PreviewCardProps {
   preview: InspectResponse;
@@ -117,11 +117,11 @@ export function PreviewCard({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="scroll-snap-row flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0">
             {pickerItems.map((item) => (
               <div
                 key={item.index}
-                className="flex flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)]"
+                className="scroll-snap-item flex w-[72%] shrink-0 flex-col overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] sm:w-auto"
               >
                 <div className="relative aspect-square w-full bg-[var(--bg-subtle)]">
                   {item.thumb ? (
@@ -171,29 +171,12 @@ export function PreviewCard({
                     : 'Nonaktif: memakai format video standar sesuai pilihan resolusi.'}
                 </p>
               </div>
-              <motion.button
-                whileTap={{ scale: 0.94 }}
-                type="button"
-                role="switch"
-                aria-checked={noWatermark}
-                aria-labelledby="tiktok-watermark-label"
+              <SquashToggle
+                ariaLabelledBy="tiktok-watermark-label"
+                checked={noWatermark}
                 disabled={isDownloading}
-                onClick={() => onToggleNoWatermark(!noWatermark)}
-                className={`relative inline-flex h-[44px] w-[60px] shrink-0 items-center rounded-xl border p-1 transition-colors disabled:opacity-60 ${
-                  noWatermark
-                    ? 'border-[var(--accent)] bg-[var(--accent)]'
-                    : 'border-[var(--border-default)] bg-[var(--bg-subtle)]'
-                }`}
-              >
-                <motion.span
-                  layout
-                  transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-                  className={`block h-7 w-7 rounded-lg bg-[var(--bg-surface)] ${
-                    noWatermark ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                  aria-hidden="true"
-                />
-              </motion.button>
+                onToggle={() => onToggleNoWatermark(!noWatermark)}
+              />
             </div>
           )}
 

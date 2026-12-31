@@ -6,7 +6,7 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useDragControls } from 'framer-motion';
 
 import { ApiError, checkHealth } from '../services/apiClient';
 import type {
@@ -18,6 +18,7 @@ import type {
   MediaMode,
 } from '../types/api';
 import { AlertIcon, CheckIcon, CloseIcon, RefreshIcon, TrashIcon } from './Icons';
+import { SquashToggle } from './MotionPrimitives';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -105,6 +106,7 @@ export function SettingsModal({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const holdRafRef = useRef<number | null>(null);
   const holdStartRef = useRef<number>(0);
+  const dragControls = useDragControls();
 
   const stopHold = useCallback((reset: boolean) => {
     if (holdRafRef.current !== null) {
@@ -259,34 +261,52 @@ export function SettingsModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="settings-modal-title"
-            initial={{ opacity: 0, y: 28, scale: 0.94 }}
+            drag="y"
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.04, bottom: 0.45 }}
+            onDragEnd={(_event, info) => {
+              if (info.offset.y > 90 || info.velocity.y > 450) {
+                onClose();
+              }
+            }}
+            initial={{ opacity: 0, y: 40, scale: 0.97 }}
             animate={{
               opacity: 1,
               y: 0,
               scale: 1,
-              transition: { type: 'spring', stiffness: 420, damping: 24, mass: 0.85 },
+              transition: { type: 'spring', stiffness: 400, damping: 27, mass: 0.85 },
             }}
             exit={{
               opacity: 0,
-              y: 16,
-              scale: 0.96,
+              y: 28,
+              scale: 0.98,
               transition: { duration: 0.15, ease: 'easeIn' },
             }}
-            className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] shadow-xl sm:rounded-2xl"
+            className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-[var(--border-soft)] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-2xl sm:pb-0"
           >
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-soft)] px-5 py-4 sm:px-6">
-              <h2 id="settings-modal-title" className="text-lg font-bold text-[var(--text-primary)]">
-                Pengaturan & Preset
-              </h2>
-              <motion.button
-                whileTap={{ scale: 0.94 }}
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup Pengaturan"
-                className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-              >
-                <CloseIcon className="h-5 w-5" />
-              </motion.button>
+            <div
+              onPointerDown={(event) => dragControls.start(event)}
+              className="shrink-0 touch-none border-b border-[var(--border-soft)] px-5 pb-3.5 pt-2.5 sm:px-6 sm:pt-4"
+            >
+              <div className="mb-2 flex justify-center sm:hidden" aria-hidden="true">
+                <span className="h-1.5 w-10 rounded-full bg-[var(--border-default)]" />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="settings-modal-title" className="text-lg font-bold text-[var(--text-primary)]">
+                  Pengaturan & Preset
+                </h2>
+                <motion.button
+                  whileTap={{ scale: 0.94 }}
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Tutup Pengaturan"
+                  className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-[var(--border-soft)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <CloseIcon className="h-5 w-5" />
+                </motion.button>
+              </div>
             </div>
 
             <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -500,33 +520,12 @@ export function SettingsModal({
                     Matikan untuk mengizinkan redirect langsung dari CDN agar unduhan lebih cepat.
                   </p>
                 </div>
-                <motion.button
-                  whileTap={{ scale: 0.94 }}
+                <SquashToggle
                   id="settings-force-proxy"
-                  type="button"
-                  role="switch"
-                  aria-checked={forceProxy}
-                  aria-labelledby="settings-force-proxy-label"
-                  onClick={() => setForceProxy((prev) => !prev)}
-                  className="inline-flex min-h-[44px] min-w-[56px] shrink-0 items-center justify-center rounded-xl p-1"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`relative inline-flex h-7 w-12 items-center rounded-full border transition-colors ${
-                      forceProxy
-                        ? 'border-[var(--accent)] bg-[var(--accent)]'
-                        : 'border-[var(--border-default)] bg-[var(--bg-subtle)]'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-5 w-5 rounded-full transition-transform ${
-                        forceProxy
-                          ? 'translate-x-6 bg-[var(--accent-ink)]'
-                          : 'translate-x-0.5 bg-[var(--text-primary)]'
-                      }`}
-                    />
-                  </span>
-                </motion.button>
+                  checked={forceProxy}
+                  ariaLabelledBy="settings-force-proxy-label"
+                  onToggle={() => setForceProxy((prev) => !prev)}
+                />
               </div>
 
               <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">

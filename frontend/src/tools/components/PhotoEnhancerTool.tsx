@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, RotateCcw } from 'lucide-react';
 
-import { SpotlightCard } from '../../components/MotionPrimitives';
+import { FileDropzone, SpotlightCard } from '../../components/MotionPrimitives';
 import { triggerDataUrlDownload } from '../utils/browserHelpers';
 
 const MAX_CANVAS_EDGE = 3200;
@@ -100,8 +100,8 @@ export default function PhotoEnhancerTool() {
     setEnhancedSrc(canvas.toDataURL('image/png'));
   }, [brightness, contrast, originalSrc, sharpen, sourceDims, upscale2x]);
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleFileChange = (files: FileList) => {
+    const file = files[0];
     if (!file) {
       return;
     }
@@ -172,25 +172,15 @@ export default function PhotoEnhancerTool() {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
       <SpotlightCard className="space-y-4 p-4 sm:p-5 lg:col-span-5">
         <div>
-          <label
-            htmlFor="enhancer-file-input"
-            className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]"
-          >
+          <span className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]">
             Unggah Foto Lokal
-          </label>
-          <label
-            htmlFor="enhancer-file-input"
-            className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-ground)] px-4 py-3 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
-          >
-            <Upload className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            <span>Pilih Gambar (JPG, PNG, WebP)</span>
-          </label>
-          <input
+          </span>
+          <FileDropzone
             id="enhancer-file-input"
-            type="file"
             accept="image/*"
-            onChange={handleFileChange}
-            className="sr-only"
+            label="Pilih atau Letakkan Gambar"
+            hint="Mendukung JPG, PNG, WebP"
+            onFilesSelected={handleFileChange}
           />
           {loadError && (
             <p role="alert" className="mt-2 text-xs font-semibold text-[var(--status-err-fg)]">

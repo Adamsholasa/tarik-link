@@ -58,7 +58,7 @@ export function FloatingStatusPill({ job }: FloatingStatusPillProps) {
                 ? 'border-[var(--status-err-fg)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'
                 : isReady
                   ? 'border-[var(--status-ok-fg)] bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
-                  : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                  : 'liquid-glass border-[var(--border-soft)] text-[var(--text-primary)]'
             }`}
           >
             {isReady ? (

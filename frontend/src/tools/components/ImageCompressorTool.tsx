@@ -1,7 +1,7 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
-import { Download, Trash2, Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Download, Trash2 } from 'lucide-react';
 
-import { SpotlightCard } from '../../components/MotionPrimitives';
+import { FileDropzone, SpotlightCard } from '../../components/MotionPrimitives';
 import { formatFilesize } from '../../utils/formatters';
 import { triggerBlobDownload } from '../utils/browserHelpers';
 
@@ -150,8 +150,8 @@ export default function ImageCompressorTool() {
     };
   }, [format, maxWidth, qualityPct, sourceFiles]);
 
-  const handleFilesSelected = (event: ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(event.target.files ?? []).filter((f) =>
+  const handleFilesSelected = (files: FileList) => {
+    const picked = Array.from(files).filter((f) =>
       f.type.startsWith('image/'),
     );
     if (picked.length === 0) {
@@ -159,7 +159,6 @@ export default function ImageCompressorTool() {
       return;
     }
     setSourceFiles((prev) => [...prev, ...picked]);
-    event.target.value = '';
   };
 
   const clearAll = () => {
@@ -170,32 +169,27 @@ export default function ImageCompressorTool() {
   return (
     <div className="space-y-4">
       <SpotlightCard className="space-y-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label
-            htmlFor="compressor-file-input"
-            className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-bold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
-          >
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            <span>Pilih Gambar (Bisa Banyak)</span>
-          </label>
-          <input
+        <div className="space-y-3">
+          <FileDropzone
             id="compressor-file-input"
-            type="file"
             accept="image/*"
             multiple
-            onChange={handleFilesSelected}
-            className="sr-only"
+            label="Pilih atau Seret Gambar (Bisa Banyak)"
+            hint="Mendukung JPG, PNG, dan WebP"
+            onFilesSelected={handleFilesSelected}
           />
 
           {sourceFiles.length > 0 && (
-            <button
-              type="button"
-              onClick={clearAll}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              <span>Hapus Semua ({sourceFiles.length})</span>
-            </button>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={clearAll}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>Hapus Semua ({sourceFiles.length})</span>
+              </button>
+            </div>
           )}
         </div>
 

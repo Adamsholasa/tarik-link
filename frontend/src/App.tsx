@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { ArrowUp, Loader2 } from 'lucide-react';
 
 import { AppSidebar, type ShellRoute } from './components/AppSidebar';
+import { CommandPalette } from './components/CommandPalette';
 import { FloatingStatusPill } from './components/FloatingStatusPill';
 import { Header, type BackendConnectionState } from './components/Header';
 import { HistoryList } from './components/HistoryList';
@@ -122,6 +124,11 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => getSettings());
   const [history, setHistory] = useState<HistoryItem[]>(() => getHistory());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [showFab, setShowFab] = useState(false);
+  const [pullY, setPullY] = useState(0);
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
 
   const [route, setRoute] = useState<ShellRoute>(() =>
     typeof window !== 'undefined' ? parseAppRouteFromHash(window.location.hash) : { kind: 'downloader' },
@@ -132,6 +139,7 @@ export default function App() {
   const { canInstall, promptInstall } = usePwaInstall();
   const sidebarSearchRef = useRef<HTMLInputElement | null>(null);
   const catalogSearchRef = useRef<HTMLInputElement | null>(null);
+  const pullStartYRef = useRef<number | null>(null);
 
   const [connection, setConnection] = useState<BackendConnectionState>(() =>
     getSettings().backendUrl ? { status: 'checking' } : { status: 'unconfigured' },
@@ -165,8 +173,14 @@ export default function App() {
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', settings.theme === 'dark' ? '#141413' : '#F5F2EB');
+      metaTheme.setAttribute('content', settings.theme === 'dark' ? '#0B0B0D' : '#F6F4EF');
     }
+  }, [settings.theme]);
+
+  const applyThemeDirect = useCallback(() => {
+    const nextTheme = settings.theme === 'dark' ? 'light' : 'dark';
+    const updated = saveSettings({ theme: nextTheme });
+    setSettings(updated);
   }, [settings.theme]);
 
   useEffect(() => {
@@ -420,18 +434,57 @@ export default function App() {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (window.innerWidth >= 1024) {
-          setSidebarCollapsed(false);
-          window.requestAnimationFrame(() => sidebarSearchRef.current?.focus());
-        } else {
-          navigateTo({ kind: 'tools', category: 'all' });
-          window.requestAnimationFrame(() => catalogSearchRef.current?.focus());
-        }
+        setCommandOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [navigateTo]);
+  }, []);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const y = window.scrollY;
+      setIsScrolled(y > 24);
+      setShowFab(y > 320);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const handleTouchStartPull = (event: React.TouchEvent<HTMLElement>) => {
+    if (route.kind !== 'downloader' || window.scrollY > 2 || settingsOpen || commandOpen) {
+      pullStartYRef.current = null;
+      return;
+    }
+    pullStartYRef.current = event.touches[0]?.clientY ?? null;
+  };
+
+  const handleTouchMovePull = (event: React.TouchEvent<HTMLElement>) => {
+    if (pullStartYRef.current === null || window.scrollY > 2) {
+      return;
+    }
+    const delta = (event.touches[0]?.clientY ?? 0) - pullStartYRef.current;
+    if (delta > 0) {
+      const damped = Math.min(84, Math.round(delta * 0.45));
+      setPullY(damped);
+    } else {
+      setPullY(0);
+    }
+  };
+
+  const handleTouchEndPull = () => {
+    if (pullY >= 60 && route.kind === 'downloader' && !isPullRefreshing) {
+      setIsPullRefreshing(true);
+      void refreshHealth(settings).finally(() => {
+        setIsPullRefreshing(false);
+        setPullY(0);
+      });
+    } else {
+      setPullY(0);
+    }
+    pullStartYRef.current = null;
+  };
 
   useEffect(() => {
     if (route.kind === 'tool') {
@@ -597,16 +650,47 @@ export default function App() {
             theme={settings.theme}
             heading={headerHeading}
             subheading={headerSubheading}
+            scrolled={isScrolled}
             canInstallPwa={canInstall}
             onInstallPwa={() => void promptInstall()}
             onToggleTheme={handleToggleTheme}
             onOpenSettings={() => setSettingsOpen(true)}
+            onOpenCommandPalette={() => setCommandOpen(true)}
             onRefreshHealth={() => void refreshHealth(settings)}
           />
 
           <FloatingStatusPill job={job} />
 
-          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 sm:px-6 sm:pt-7 lg:pb-12">
+          <motion.main
+            onTouchStart={handleTouchStartPull}
+            onTouchMove={handleTouchMovePull}
+            onTouchEnd={handleTouchEndPull}
+            animate={{
+              scale: settingsOpen || commandOpen ? 0.988 : 1,
+              opacity: settingsOpen || commandOpen ? 0.9 : 1,
+            }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="mx-auto w-full max-w-5xl flex-1 origin-top px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-12"
+          >
+            {(pullY > 10 || isPullRefreshing) && route.kind === 'downloader' && (
+              <div
+                aria-live="polite"
+                style={{ height: isPullRefreshing ? 44 : Math.max(24, Math.round(pullY * 0.65)) }}
+                className="mb-3 flex items-center justify-center gap-2 overflow-hidden text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                <Loader2
+                  className={`h-4 w-4 text-[var(--accent)] ${isPullRefreshing ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isPullRefreshing
+                    ? 'Memeriksa status backend...'
+                    : pullY >= 60
+                      ? 'Lepas untuk cek status backend'
+                      : 'Tarik ke bawah untuk segarkan'}
+                </span>
+              </div>
+            )}
             {showOfflineBanner && (
               <div
                 role="status"
@@ -753,9 +837,9 @@ export default function App() {
                 onTogglePin={handleTogglePinTool}
               />
             )}
-          </main>
+          </motion.main>
 
-          <footer className="mb-[calc(64px+env(safe-area-inset-bottom))] border-t border-[var(--border-soft)] px-4 py-4 text-center text-xs text-[var(--text-secondary)] lg:mb-0">
+          <footer className="mb-[calc(88px+env(safe-area-inset-bottom))] border-t border-[var(--border-soft)] px-4 py-4 text-center text-xs text-[var(--text-secondary)] lg:mb-0">
             Universal Link Downloader · Tautan media publik tanpa DRM & utilitas client-side.
           </footer>
         </div>
@@ -768,7 +852,28 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 lg:bottom-4">
+        <AnimatePresence>
+          {showFab && !settingsOpen && !commandOpen && (
+            <motion.button
+              key="scroll-top-fab"
+              type="button"
+              initial={{ opacity: 0, scale: 0.86, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.86, y: 10 }}
+              whileTap={{ scale: 0.94 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-label="Kembali ke atas"
+              title="Kembali ke atas"
+              className="liquid-glass fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex h-[46px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold text-[var(--text-primary)] lg:bottom-6 lg:right-6"
+            >
+              <ArrowUp className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Ke Atas</span>
+            </motion.button>
+          )}
+        </AnimatePresence>
+
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 lg:bottom-4">
           <AnimatePresence>
             {undoRecord && (
               <motion.div
@@ -803,6 +908,25 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
           onSave={handleSaveSettings}
           onClearHistory={handleClearHistory}
+        />
+
+        <CommandPalette
+          isOpen={commandOpen}
+          theme={settings.theme}
+          onClose={() => setCommandOpen(false)}
+          onNavigateDownloader={(prefillUrl) => {
+            navigateTo({ kind: 'downloader' });
+            if (prefillUrl) {
+              setUrl(prefillUrl);
+              setInspectError(null);
+              setErrorNeedsSettings(false);
+              void handleInspect(prefillUrl);
+            }
+          }}
+          onNavigateTools={() => navigateTo({ kind: 'tools', category: 'all' })}
+          onOpenTool={(toolId) => navigateTo({ kind: 'tool', toolId })}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onToggleTheme={applyThemeDirect}
         />
       </div>
     </MotionConfig>

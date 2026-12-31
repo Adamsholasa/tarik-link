@@ -1,7 +1,7 @@
-import { useState, type ChangeEvent } from 'react';
-import { ArrowLeftRight, Check, Copy, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeftRight, Check, Copy } from 'lucide-react';
 
-import { SpotlightCard } from '../../components/MotionPrimitives';
+import { FileDropzone, SpotlightCard } from '../../components/MotionPrimitives';
 import { formatFilesize } from '../../utils/formatters';
 import { copyPlainText } from '../utils/browserHelpers';
 
@@ -72,9 +72,8 @@ export default function Base64UrlTool() {
     setErrorMsg(null);
   };
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  const handleFileChange = (files: FileList) => {
+    const file = files[0];
     if (!file) {
       return;
     }
@@ -263,18 +262,11 @@ export default function Base64UrlTool() {
         </div>
       ) : (
         <div className="space-y-4">
-          <label
-            htmlFor="b64-file-input"
-            className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-ground)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
-          >
-            <Upload className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            <span>Pilih File atau Gambar Lokal (Maks 8 MB)</span>
-          </label>
-          <input
+          <FileDropzone
             id="b64-file-input"
-            type="file"
-            onChange={handleFileChange}
-            className="sr-only"
+            label="Pilih atau Letakkan File / Gambar Lokal"
+            hint="Maks 8 MB agar browser tetap ringan"
+            onFilesSelected={handleFileChange}
           />
 
           {fileInfo && dataUri && (

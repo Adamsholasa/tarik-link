@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
 
-import { SpotlightCard } from '../../components/MotionPrimitives';
+import { FileDropzone, SpotlightCard } from '../../components/MotionPrimitives';
 import { triggerDataUrlDownload } from '../utils/browserHelpers';
 
 type CropRatio = 'original' | '1:1' | '4:5' | '9:16' | '16:9';
@@ -132,9 +132,8 @@ export default function PhotoWatermarkTool() {
     ctx.restore();
   }, [cropRatio, fontSizePct, imageReady, opacityPct, position, tone, watermarkText]);
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  const handleFileChange = (files: FileList) => {
+    const file = files[0];
     setLoadError(null);
     if (!file) {
       return;
@@ -178,19 +177,12 @@ export default function PhotoWatermarkTool() {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
       <SpotlightCard className="space-y-4 p-4 sm:p-5 lg:col-span-5">
         <div>
-          <label
-            htmlFor="wm-file-input"
-            className="flex min-h-[50px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-ground)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
-          >
-            <Upload className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            <span>{imageReady ? 'Ganti Foto' : 'Unggah Foto Lokal'}</span>
-          </label>
-          <input
+          <FileDropzone
             id="wm-file-input"
-            type="file"
             accept="image/*"
-            onChange={handleFileChange}
-            className="sr-only"
+            label={imageReady ? 'Ganti Foto' : 'Unggah atau Seret Foto Lokal'}
+            hint="Mendukung JPG, PNG, WebP"
+            onFilesSelected={handleFileChange}
           />
           {loadError && (
             <p role="alert" className="mt-2 text-xs font-semibold text-[var(--status-err-fg)]">

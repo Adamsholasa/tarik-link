@@ -275,7 +275,7 @@ export function AppSidebar({
             onClick={onInstallPwa}
             aria-label="Instal Aplikasi ke Perangkat"
             title="Instal App"
-            className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--accent)] bg-[var(--bg-subtle)] px-3 text-sm font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] ${
+            className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)] ${
               collapsed ? 'justify-center px-0' : ''
             }`}
           >

@@ -165,3 +165,13 @@ Frontend dikembangkan menjadi Modular Multi-Tool Web App (PWA) bergaya Warm Pape
   * **Dev & Teks (6):** `JSON Formatter & Validator`, `Markdown Editor & Preview` (renderer AST React aman anti-XSS + ekspor `.md`), `Base64 & URL Encoder/Decoder`, `Word Counter & Case Converter`, `Password & SHA-256 Generator`, `Color Picker & WCAG Checker`.
   * **Utilitas (3):** `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`, `Konverter Satuan & Kecepatan Data` (Data Digital, Mbps ke MB/s, Panjang, Berat, Suhu).
   * **Islami (3):** `Kalkulator Zakat`, `Kalender & Konverter Hijriah` (`Intl` `islamic-umalqura`), `Tasbih Digital`.
+
+## 12. Sistem Desain 2027 (60-30-10 Warm Japandi + Bento + Subtle Liquid Glass)
+
+* **Proporsi Warna 60-30-10 (WCAG >= 4.5:1 di Light & Dark Mode):**
+  * **60% Dominant (Canvas):** Warm Paper `#F6F4EF` (Light) / Deep Charcoal `#0B0B0D` (Dark).
+  * **30% Secondary (Surfaces & Ink):** Elevated `#FFFFFF` / Recessed `#EFECE5` (Light) / Elevated `#141418` / Recessed `#1B1B21` (Dark) dengan border hairline lembut (`rgba(255,255,255,0.1)` di Dark Mode) dan teks kontras tinggi.
+  * **10% Accent (Eksklusif CTA & Status Aktif):** Terracotta `#C2410C` + `#FFFFFF` ink (Light) / `#FB923C` + `#0B0B0D` ink (Dark, rasio `8.42:1`) hanya pada 1 CTA utama per layar, indikator tab/nav aktif `layoutId`, status Pin Favorit, progress bar aktif, dan focus ring.
+* **Tokens & Permukaan Modern (`index.css`):** Spacing & radius tokens, tipografi fluid `clamp()`, `.liquid-glass` khusus floating chrome (Header saat di-scroll, Floating Bottom Nav pill, Floating Status Pill, Command Palette, Contextual FAB), CSS Container Queries (`.cq-card`), dan `.scroll-snap-row` untuk tab horizontal serta carousel Picker mobile.
+* **Ergonomi Mobile & Keyboard Desktop:** Floating Pill `MobileBottomNav`, `SettingsModal` berpola **Bottom Sheet** dengan drag-handle **Swipe-to-Dismiss** (`useDragControls`) di mobile, **Pull-to-Refresh** di Downloader, **Contextual Scroll-to-Top FAB**, **Stage the Focus** (`scale: 0.988`) saat modal/palette terbuka, **Command Palette (`Ctrl+K`)**, **Sticky Header Shrink**, **Filter Reflow (`layout`)** di katalog, `<SquashToggle />`, dan `<FileDropzone />` animatif di semua tool unggahan.
+

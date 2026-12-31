@@ -1,8 +1,8 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import { degrees, PDFDocument } from 'pdf-lib';
-import { Download, Upload } from 'lucide-react';
+import { Download } from 'lucide-react';
 
-import { SpotlightCard } from '../../components/MotionPrimitives';
+import { FileDropzone, SpotlightCard } from '../../components/MotionPrimitives';
 import { formatFilesize } from '../../utils/formatters';
 import { triggerBlobDownload } from '../utils/browserHelpers';
 
@@ -64,9 +64,8 @@ export default function PdfSplitTool() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  const handleFileChange = async (files: FileList) => {
+    const file = files[0];
     setErrorMsg(null);
     setStatusMsg(null);
     if (!file) {
@@ -143,22 +142,13 @@ export default function PdfSplitTool() {
 
   return (
     <SpotlightCard className="space-y-4 p-4 sm:p-5">
-      <div>
-        <label
-          htmlFor="pdf-split-input"
-          className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-ground)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
-        >
-          <Upload className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-          <span>{sourceFile ? `Ganti File PDF (${sourceFile.name})` : 'Pilih 1 File PDF Lokal'}</span>
-        </label>
-        <input
-          id="pdf-split-input"
-          type="file"
-          accept="application/pdf,.pdf"
-          onChange={(e) => void handleFileChange(e)}
-          className="sr-only"
-        />
-      </div>
+      <FileDropzone
+        id="pdf-split-input"
+        accept="application/pdf,.pdf"
+        label={sourceFile ? `Ganti File PDF (${sourceFile.name})` : 'Pilih atau Seret 1 File PDF Lokal'}
+        hint="Semua halaman diproses lokal di browser"
+        onFilesSelected={(files) => void handleFileChange(files)}
+      />
 
       {sourceFile && pageCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] px-3.5 py-2.5 text-xs">

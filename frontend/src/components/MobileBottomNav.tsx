@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import { Download, LayoutGrid, Settings } from 'lucide-react';
 
 import type { ShellRoute } from './AppSidebar';
@@ -20,54 +21,72 @@ export function MobileBottomNav({
   const isDownloader = route.kind === 'downloader' && !settingsOpen;
   const isTools = (route.kind === 'tools' || route.kind === 'tool') && !settingsOpen;
 
+  const items = [
+    {
+      id: 'downloader',
+      label: 'Downloader',
+      active: isDownloader,
+      icon: Download,
+      onClick: onNavigateDownloader,
+      ariaCurrent: isDownloader ? ('page' as const) : undefined,
+      ariaExpanded: undefined,
+    },
+    {
+      id: 'tools',
+      label: 'Tools',
+      active: isTools,
+      icon: LayoutGrid,
+      onClick: onNavigateTools,
+      ariaCurrent: isTools ? ('page' as const) : undefined,
+      ariaExpanded: undefined,
+    },
+    {
+      id: 'settings',
+      label: 'Pengaturan',
+      active: settingsOpen,
+      icon: Settings,
+      onClick: onOpenSettings,
+      ariaCurrent: undefined,
+      ariaExpanded: settingsOpen,
+    },
+  ];
+
   return (
-    <nav
-      aria-label="Navigasi cepat mobile"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-soft)] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] lg:hidden"
-    >
-      <div className="mx-auto grid max-w-md grid-cols-3 gap-1 px-2 py-1.5">
-        <button
-          type="button"
-          onClick={onNavigateDownloader}
-          aria-current={isDownloader ? 'page' : undefined}
-          className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-xs font-semibold transition-colors ${
-            isDownloader
-              ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Download className="h-4 w-4" aria-hidden="true" />
-          <span>Downloader</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onNavigateTools}
-          aria-current={isTools ? 'page' : undefined}
-          className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-xs font-semibold transition-colors ${
-            isTools
-              ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-          <span>Tools</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          aria-expanded={settingsOpen}
-          className={`relative flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-xs font-semibold transition-colors ${
-            settingsOpen
-              ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--border-default)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Settings className="h-4 w-4" aria-hidden="true" />
-          <span>Pengaturan</span>
-        </button>
-      </div>
-    </nav>
+    <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-4 lg:hidden">
+      <nav
+        aria-label="Navigasi cepat mobile"
+        className="pointer-events-auto liquid-glass grid w-full max-w-[356px] grid-cols-3 gap-1 rounded-full border border-[var(--border-soft)] p-1.5"
+      >
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <motion.button
+              key={item.id}
+              whileTap={{ scale: 0.96 }}
+              type="button"
+              onClick={item.onClick}
+              aria-current={item.ariaCurrent}
+              aria-expanded={item.ariaExpanded}
+              className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[11px] font-semibold transition-colors ${
+                item.active
+                  ? 'text-[var(--accent-ink)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {item.active && (
+                <motion.span
+                  layoutId="mobile-nav-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                  className="absolute inset-0 rounded-full bg-[var(--accent)]"
+                  aria-hidden="true"
+                />
+              )}
+              <Icon className="relative z-[1] h-4 w-4" aria-hidden="true" />
+              <span className="relative z-[1]">{item.label}</span>
+            </motion.button>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

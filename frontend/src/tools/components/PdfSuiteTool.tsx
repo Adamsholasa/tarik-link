@@ -1,8 +1,8 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
-import { ArrowDown, ArrowUp, Download, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, Trash2 } from 'lucide-react';
 
-import { SpotlightCard } from '../../components/MotionPrimitives';
+import { FileDropzone, SpotlightCard } from '../../components/MotionPrimitives';
 import { formatFilesize } from '../../utils/formatters';
 import { triggerBlobDownload } from '../utils/browserHelpers';
 
@@ -76,10 +76,10 @@ export default function PdfSuiteTool() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const handleImageFiles = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleImageFiles = (files: FileList) => {
     setErrorMsg(null);
     setStatusMsg(null);
-    const picked = Array.from(event.target.files ?? []).filter((f) =>
+    const picked = Array.from(files).filter((f) =>
       f.type.startsWith('image/'),
     );
     if (picked.length === 0) {
@@ -93,16 +93,14 @@ export default function PdfSuiteTool() {
         file,
       })),
     ]);
-    event.target.value = '';
   };
 
-  const handlePdfFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handlePdfFiles = async (files: FileList) => {
     setErrorMsg(null);
     setStatusMsg(null);
-    const picked = Array.from(event.target.files ?? []).filter(
+    const picked = Array.from(files).filter(
       (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
     );
-    event.target.value = '';
     if (picked.length === 0) {
       setErrorMsg('Pilih file dokumen dengan format .pdf.');
       return;
@@ -276,23 +274,13 @@ export default function PdfSuiteTool() {
       {activeTab === 'images-to-pdf' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="pdf-images-input"
-                className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-ground)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
-              >
-                <Upload className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                <span>Tambah Gambar (JPG, PNG, WebP)</span>
-              </label>
-              <input
-                id="pdf-images-input"
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleImageFiles}
-                className="sr-only"
-              />
-            </div>
+            <FileDropzone
+              id="pdf-images-input"
+              accept="image/*"
+              multiple
+              label="Tambah Gambar (JPG, PNG, WebP)"
+              onFilesSelected={handleImageFiles}
+            />
 
             <div>
               <label
@@ -377,23 +365,14 @@ export default function PdfSuiteTool() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="pdf-merge-input"
-              className="flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-ground)] px-4 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)]"
-            >
-              <Upload className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-              <span>Tambah File PDF (2 File atau Lebih)</span>
-            </label>
-            <input
-              id="pdf-merge-input"
-              type="file"
-              accept="application/pdf,.pdf"
-              multiple
-              onChange={(e) => void handlePdfFiles(e)}
-              className="sr-only"
-            />
-          </div>
+          <FileDropzone
+            id="pdf-merge-input"
+            accept="application/pdf,.pdf"
+            multiple
+            label="Tambah File PDF (2 File atau Lebih)"
+            hint="Gabung langsung di browser Anda"
+            onFilesSelected={(files) => void handlePdfFiles(files)}
+          />
 
           {pdfs.length === 0 ? (
             <p className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-5 text-center text-sm text-[var(--text-secondary)]">
