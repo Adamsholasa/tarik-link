@@ -12,6 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from urllib.parse import urlsplit
+
+from app import config
 from app.config import settings
 from app.schemas import (
     AudioBitrate,
@@ -23,6 +26,7 @@ from app.schemas import (
     MediaType,
 )
 from app.services.url_router import validate_public_url_async
+from app.utils.errors import map_extractor_error
 from app.utils.sanitize import format_output_filename, sanitize_filename
 
 _SAFE_FORMAT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_+.-]{0,63}$")
@@ -40,6 +44,31 @@ _DISALLOWED_STREAM_PROTOCOLS = (
 )
 _LOSSY_AUDIO_FORMATS = frozenset({"mp3", "m4a", "opus"})
 _CONVERTIBLE_AUDIO_FORMATS = frozenset({"mp3", "m4a", "opus", "wav"})
+_COOKIE_BOUND_EXTRACTORS = ("tiktok", "youtube", "instagram", "facebook", "bilibili")
+_COOKIE_BOUND_HOST_SUFFIXES = (
+    "tiktok.com",
+    "tiktokcdn.com",
+    "tiktokcdn-us.com",
+    "tiktokcdn-eu.com",
+    "tiktokv.com",
+    "muscdn.com",
+    "youtube.com",
+    "youtu.be",
+    "googlevideo.com",
+    "instagram.com",
+    "cdninstagram.com",
+    "facebook.com",
+    "fb.watch",
+    "fbcdn.net",
+    "bilibili.com",
+    "b23.tv",
+    "bilivideo.com",
+    "bilivideo.cn",
+    "hdslb.com",
+)
+_RESTRICTED_REDIRECT_HEADER_KEYS = frozenset(
+    {"cookie", "referer", "authorization", "origin", "x-ig-app-id"}
+)
 
 ProgressCallback = Callable[[str, float, str | None], None]
 
@@ -110,12 +139,51 @@ async def _terminate_process(proc: asyncio.subprocess.Process) -> None:
         await proc.wait()
 
 
+def _resolve_cookies_args() -> list[str]:
+    cookies_file = config.settings.ytdlp_cookies_file
+    if cookies_file and cookies_file.is_file():
+        return ["--cookies", str(cookies_file)]
+    return []
+
+
+def _host_matches_suffix(url_value: str, suffixes: tuple[str, ...]) -> bool:
+    host = (urlsplit(url_value).hostname or "").strip(".").lower()
+    if not host:
+        return False
+    return any(host == suffix or host.endswith(f".{suffix}") for suffix in suffixes)
+
+
+def _has_restricted_redirect_headers(headers: Any) -> bool:
+    if not isinstance(headers, dict):
+        return False
+    for key, value in headers.items():
+        if str(key).strip().lower() in _RESTRICTED_REDIRECT_HEADER_KEYS and str(value or "").strip():
+            return True
+    return False
+
+
+def _requires_server_proxy(source_url: str, info: dict[str, Any], selected: dict[str, Any]) -> bool:
+    """Return True when the CDN binds streams to cookies, Referer, or server IP."""
+    for field in ("extractor_key", "extractor", "ie_key"):
+        raw = str(info.get(field) or "").strip().lower()
+        if raw and any(name in raw for name in _COOKIE_BOUND_EXTRACTORS):
+            return True
+
+    candidate_url = str(selected.get("url") or "")
+    if _host_matches_suffix(source_url, _COOKIE_BOUND_HOST_SUFFIXES):
+        return True
+    if candidate_url and _host_matches_suffix(candidate_url, _COOKIE_BOUND_HOST_SUFFIXES):
+        return True
+
+    if _has_restricted_redirect_headers(info.get("http_headers")):
+        return True
+    if _has_restricted_redirect_headers(selected.get("http_headers")):
+        return True
+    return False
+
+
 def _extract_error_message(stderr_text: str, fallback: str) -> str:
-    lines = [line.strip() for line in stderr_text.splitlines() if line.strip()]
-    for line in reversed(lines):
-        if "ERROR:" in line:
-            return line.split("ERROR:", 1)[1].strip()
-    return lines[-1] if lines else fallback
+    return map_extractor_error(stderr_text, fallback)
 
 
 def _estimate_size(fmt: dict[str, Any]) -> int | None:
@@ -274,6 +342,7 @@ async def fetch_info_json(url: str) -> dict[str, Any]:
     """Fetch raw metadata JSON via `yt-dlp --dump-json`."""
     cmd = [
         *_ytdlp_base_cmd(),
+        *_resolve_cookies_args(),
         "--dump-json",
         "--no-playlist",
         "--no-warnings",
@@ -487,6 +556,8 @@ async def resolve_redirect(
             return None
 
     candidate_url = str(selected["url"])
+    if _requires_server_proxy(url, info, selected):
+        return None
     safe_direct_url = await validate_public_url_async(candidate_url)
 
     platform = str(info.get("extractor_key") or info.get("extractor") or "media")
@@ -530,6 +601,7 @@ def _build_download_args(
     output_template = str(output_dir / "%(title).120B.%(ext)s")
     cmd = [
         *_ytdlp_base_cmd(),
+        *_resolve_cookies_args(),
         "--no-playlist",
         "--no-warnings",
         "--newline",

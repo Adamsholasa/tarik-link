@@ -4,10 +4,10 @@ Aplikasi web progresif (PWA) mobile-first untuk menganalisis metadata dan mengun
 
 ## Struktur Proyek
 
-* [`backend/`](backend/) — FastAPI + Uvicorn + `yt-dlp` + `gallery-dl` + `FFmpeg` + `httpx` (termasuk [`backend/Dockerfile`](backend/Dockerfile))
-* [`frontend/`](frontend/) — React + TypeScript + Vite + Tailwind CSS + `vite-plugin-pwa` (mendukung *install* & `share_target` Android)
-* [`colab/`](colab/) — Runner Google Colab ([`run_backend_colab.ipynb`](colab/run_backend_colab.ipynb)) dengan Cloudflare Quick Tunnel
-* [`PRD.md`](PRD.md) · [`AGENTS.md`](AGENTS.md) · [`PROGRESS.md`](PROGRESS.md) — Spesifikasi, aturan pengembangan, dan log progres
+* [`backend/`](backend/) - FastAPI + Uvicorn + `yt-dlp` + `gallery-dl` + `FFmpeg` + `httpx` (termasuk [`backend/Dockerfile`](backend/Dockerfile))
+* [`frontend/`](frontend/) - React + TypeScript + Vite + Tailwind CSS + `vite-plugin-pwa` (mendukung *install* & `share_target` Android)
+* [`colab/`](colab/) - Runner Google Colab ([`run_backend_colab.ipynb`](colab/run_backend_colab.ipynb)) dengan `cloudflared`, `localhost.run`, dan `ngrok`
+* [`PRD.md`](PRD.md) · [`AGENTS.md`](AGENTS.md) · [`PROGRESS.md`](PROGRESS.md) · [`DEPLOY.md`](DEPLOY.md) - Spesifikasi, aturan pengembangan, log progres, dan panduan deploy 24/7
 
 ## 1. Menjalankan Secara Lokal
 
@@ -36,12 +36,13 @@ npm run dev
 
 Buka `http://localhost:5173`, lalu klik **Pengaturan** dan masukkan `http://127.0.0.1:8000` pada **Backend Base URL** (atau salin `frontend/.env.example` menjadi `frontend/.env.local` dan isi `VITE_API_BASE_URL=http://127.0.0.1:8000`).
 
-## 2. Menjalankan Backend di Google Colab
+## 2. Deploy Backend Permanen 24/7 (Hugging Face Spaces) atau Colab
 
-Untuk pemakaian pribadi tanpa menyewa VPS 24/7, ikuti panduan langkah demi langkah di [`colab/README.md`](colab/README.md). Secara ringkas:
+* **Gratis 24/7 untuk Publik (Rekomendasi):** Ikuti panduan lengkap di [`DEPLOY.md`](DEPLOY.md) untuk menjalankan `backend/` di **Hugging Face Spaces (Docker)** lalu menyambungkan `VITE_API_BASE_URL` di Vercel.
+* **Sementara / Pribadi (Google Colab):** Ikuti panduan langkah demi langkah di [`colab/README.md`](colab/README.md):
 
 1. Jalankan sel-sel di [`colab/run_backend_colab.ipynb`](colab/run_backend_colab.ipynb) dari **Sel 1** sampai **Sel 5**.
-2. Salin URL publik `https://*.trycloudflare.com` yang tercetak.
+2. Salin URL publik tunnel yang tercetak (`trycloudflare.com` / `lhr.life` / `ngrok`).
 3. Buka menu **Pengaturan** di frontend PWA, tempel URL tersebut ke **Backend Base URL**, tekan **Tes Koneksi**, lalu simpan.
 
 ## 3. Deploy Frontend ke Vercel / Cloudflare Pages

@@ -272,9 +272,9 @@ export function SettingsModal({
               scale: 0.96,
               transition: { duration: 0.15, ease: 'easeIn' },
             }}
-            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-5 shadow-xl sm:rounded-2xl sm:p-6"
+            className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] shadow-xl sm:rounded-2xl"
           >
-            <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-soft)] px-5 py-4 sm:px-6">
               <h2 id="settings-modal-title" className="text-lg font-bold text-[var(--text-primary)]">
                 Pengaturan & Preset
               </h2>
@@ -289,7 +289,8 @@ export function SettingsModal({
               </motion.button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
               <div>
                 <label
                   htmlFor="settings-backend-url"
@@ -303,7 +304,7 @@ export function SettingsModal({
                   type="url"
                   inputMode="url"
                   spellCheck={false}
-                  placeholder="https://contoh-tunnel.trycloudflare.com"
+                  placeholder="https://nama-space.hf.space"
                   value={backendUrl}
                   onChange={(e) => {
                     setBackendUrl(e.target.value);
@@ -312,7 +313,7 @@ export function SettingsModal({
                   className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 font-mono-tabular text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
                 />
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Tempel URL tunnel Google Colab terbaru (tanpa garis miring di akhir) atau alamat server lokal seperti{' '}
+                  Tempel URL backend (Hugging Face Spaces / tunnel Colab) tanpa garis miring di akhir, atau alamat lokal{' '}
                   <span className="font-mono-tabular">http://127.0.0.1:8000</span>.
                 </p>
               </div>
@@ -330,7 +331,7 @@ export function SettingsModal({
                     type={showApiKey ? 'text' : 'password'}
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="Kosongkan jika backend tidak memakai X-API-Key"
+                    placeholder="Opsional, jika pakai Key"
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
                     className="min-h-[46px] min-w-0 flex-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 font-mono-tabular text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
@@ -487,25 +488,45 @@ export function SettingsModal({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] px-3.5 py-2.5">
                 <div className="min-w-0">
-                  <label
-                    htmlFor="settings-force-proxy"
+                  <span
+                    id="settings-force-proxy-label"
                     className="block text-sm font-semibold text-[var(--text-primary)]"
                   >
                     Selalu unduh lewat server (Force Proxy)
-                  </label>
+                  </span>
                   <p className="text-xs text-[var(--text-secondary)]">
                     Matikan untuk mengizinkan redirect langsung dari CDN agar unduhan lebih cepat.
                   </p>
                 </div>
-                <input
+                <motion.button
+                  whileTap={{ scale: 0.94 }}
                   id="settings-force-proxy"
-                  type="checkbox"
-                  checked={forceProxy}
-                  onChange={(e) => setForceProxy(e.target.checked)}
-                  className="h-6 w-6 shrink-0 accent-[var(--accent)]"
-                />
+                  type="button"
+                  role="switch"
+                  aria-checked={forceProxy}
+                  aria-labelledby="settings-force-proxy-label"
+                  onClick={() => setForceProxy((prev) => !prev)}
+                  className="inline-flex min-h-[44px] min-w-[56px] shrink-0 items-center justify-center rounded-xl p-1"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-7 w-12 items-center rounded-full border transition-colors ${
+                      forceProxy
+                        ? 'border-[var(--accent)] bg-[var(--accent)]'
+                        : 'border-[var(--border-default)] bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 rounded-full transition-transform ${
+                        forceProxy
+                          ? 'translate-x-6 bg-[var(--accent-ink)]'
+                          : 'translate-x-0.5 bg-[var(--text-primary)]'
+                      }`}
+                    />
+                  </span>
+                </motion.button>
               </div>
 
               <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">
@@ -551,8 +572,9 @@ export function SettingsModal({
                   </motion.button>
                 </div>
               </div>
+              </div>
 
-              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+              <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[var(--border-soft)] bg-[var(--bg-surface)] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
                 <motion.button
                   whileTap={{ scale: 0.96 }}
                   type="button"

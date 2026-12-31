@@ -453,12 +453,12 @@ export default function App() {
                 <div className="min-w-0 text-sm">
                   <p className="font-bold">
                     {connection.status === 'unconfigured'
-                      ? 'Backend Base URL belum diatur'
-                      : 'Backend sedang Offline'}
+                      ? 'Server unduhan belum terhubung'
+                      : 'Server sedang Offline'}
                   </p>
                   <p className="mt-0.5 text-xs sm:text-sm">
                     {connection.status === 'unconfigured'
-                      ? 'Nyalakan notebook Colab atau server lokal, lalu tempel URL backend di Pengaturan.'
+                      ? 'Hubungkan ke backend Hugging Face Spaces atau server Anda lewat menu Pengaturan.'
                       : connection.message}
                   </p>
                 </div>

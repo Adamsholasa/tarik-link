@@ -27,19 +27,22 @@ export function Header({
 }: HeaderProps) {
   const isOnline = connection.status === 'online';
   const isChecking = connection.status === 'checking';
+  const isUnconfigured = connection.status === 'unconfigured';
 
   const statusBg = isOnline
     ? 'bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]'
     : isChecking
       ? 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-      : 'bg-[var(--status-err-bg)] text-[var(--status-err-fg)]';
+      : isUnconfigured
+        ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]'
+        : 'bg-[var(--status-err-bg)] text-[var(--status-err-fg)]';
 
   const statusLabel = isOnline
     ? `Online${connection.health.ytdlp_version ? ` · yt-dlp ${connection.health.ytdlp_version}` : ''}`
     : isChecking
       ? 'Memeriksa server...'
-      : connection.status === 'unconfigured'
-        ? 'URL belum diatur'
+      : isUnconfigured
+        ? 'Belum terhubung'
         : 'Offline';
 
   return (
@@ -73,7 +76,9 @@ export function Header({
                     ? 'bg-[var(--status-ok-fg)]'
                     : isChecking
                       ? 'bg-[var(--text-secondary)]'
-                      : 'bg-[var(--status-err-fg)]'
+                      : isUnconfigured
+                        ? 'bg-[var(--status-warn-fg)]'
+                        : 'bg-[var(--status-err-fg)]'
                 }`}
               />
             </span>

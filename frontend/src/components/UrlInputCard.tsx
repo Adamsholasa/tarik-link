@@ -172,7 +172,7 @@ export function UrlInputCard({
                 inputMode="url"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="https://www.tiktok.com/... atau https://youtu.be/..."
+                placeholder="Tempel link video, audio, file"
                 value={url}
                 onChange={(e) => {
                   setPasteNotice(null);
@@ -181,14 +181,14 @@ export function UrlInputCard({
                 disabled={isLocked}
                 className={`min-h-[48px] w-full rounded-xl border bg-[var(--bg-surface)] py-2.5 pl-3.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] disabled:opacity-60 ${
                   hasValidUrl
-                    ? 'border-[var(--status-ok-fg)] pr-20'
+                    ? 'border-[var(--status-ok-fg)] pr-[86px]'
                     : url.length > 0
-                      ? 'border-[var(--border-default)] pr-12'
+                      ? 'border-[var(--border-default)] pr-14'
                       : 'border-[var(--border-default)] pr-3.5'
                 }`}
               />
 
-              <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+              <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
                 {hasValidUrl && (
                   <motion.span
                     initial={{ scale: 0.6, opacity: 0 }}
@@ -208,7 +208,7 @@ export function UrlInputCard({
                     type="button"
                     onClick={() => onUrlChange('')}
                     aria-label="Hapus isi kolom tautan"
-                    className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                    className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                   >
                     <CloseIcon className="h-4 w-4" />
                   </motion.button>

@@ -22,6 +22,11 @@ frontend/dev-dist/
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
+cookies.txt
+*.cookies.txt
+
+# CodeGraph index
+.codegraph/
 
 # Temporary downloads & logs
 tmp/

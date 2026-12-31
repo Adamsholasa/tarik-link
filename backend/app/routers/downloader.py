@@ -4,7 +4,7 @@ import mimetypes
 from collections.abc import Iterator
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
@@ -18,6 +18,7 @@ from app.schemas import (
 from app.services.direct_service import DirectServiceError, inspect_direct
 from app.services.gallery_service import GalleryServiceError, inspect_gallery
 from app.services.job_manager import job_manager
+from app.services.rate_limiter import enforce_download_rate_limit, enforce_inspect_rate_limit
 from app.services.url_router import InvalidURLError, detect_route
 from app.services.ytdlp_service import YtdlpServiceError, inspect_url, resolve_redirect
 from app.utils.sanitize import build_content_disposition, sanitize_filename
@@ -36,7 +37,7 @@ def _iter_file_chunks(file_path: Path, chunk_size: int = _STREAM_CHUNK_SIZE) -> 
             yield chunk
 
 
-@router.post("/inspect", response_model=InspectResponse)
+@router.post("/inspect", response_model=InspectResponse, dependencies=[Depends(enforce_inspect_rate_limit)])
 async def inspect_link(payload: InspectRequest) -> InspectResponse:
     try:
         route = await detect_route(payload.url, payload.mode)
@@ -55,7 +56,7 @@ async def inspect_link(payload: InspectRequest) -> InspectResponse:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
-@router.post("/download", response_model=DownloadResponse)
+@router.post("/download", response_model=DownloadResponse, dependencies=[Depends(enforce_download_rate_limit)])
 async def start_download(payload: DownloadRequest) -> DownloadResponse:
     try:
         route = await detect_route(payload.url, payload.mode)

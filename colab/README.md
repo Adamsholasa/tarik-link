@@ -15,8 +15,10 @@ Folder ini berisi notebook untuk menjalankan backend FastAPI (`backend/`) secara
 2. Pada **Sel 1 (Konfigurasi)**, atur parameter berikut:
    * `SOURCE_MODE`: pilih `"git"` atau `"upload_zip"`.
    * `REPO_URL`: jika pakai `"git"`, isi URL repo Git kamu (mis. `https://github.com/<username>/<repo>.git`).
-   * `ALLOWED_ORIGINS`: masukkan origin frontend PWA yang diizinkan, dipisah koma (mis. `http://localhost:5173,https://nama-app-kamu.vercel.app`).
+   * `TUNNEL_PROVIDER`: pilih `"cloudflared"` (`https://*.trycloudflare.com`), `"localhost_run"` (`https://*.lhr.life`), atau `"ngrok"` (isi `NGROK_AUTHTOKEN`).
+   * `ALLOWED_ORIGINS`: masukkan origin frontend PWA yang diizinkan, dipisah koma (mis. `http://localhost:5173,https://tarik-link.vercel.app`).
    * `API_KEY` *(opsional)*: isi token acak jika ingin mengaktifkan proteksi header `X-API-Key` supaya tunnel tidak dipakai sembarangan oleh pihak luar. Kosongkan jika belum dipakai.
+   * `YTDLP_COOKIES_FILE` *(opsional)*: path ke file Netscape `cookies.txt` (mis. `/content/cookies.txt`) jika YouTube meminta verifikasi anti-bot atau Instagram mengembalikan `HTTP 429`. Kosongkan jika tidak dipakai.
    * `MAX_FILE_MB` & `JOB_TTL_SEC`: biarkan default (`500` MB dan `600` detik / 10 menit) atau sesuaikan kebutuhan.
 3. Jalankan sel secara berurutan dari **Sel 1** sampai **Sel 5** (atau klik **Runtime → Run all**):
    * **Sel 2** memastikan `ffmpeg` terpasang (idempoten).
@@ -44,4 +46,4 @@ Jika selesai memakai atau ingin mereset sesi, jalankan **Sel 7 (Stop & Cleanup)*
   1. Pastikan **Sel 3** sudah memperbarui `yt-dlp` ke versi terbaru.
   2. Uji dulu memakai tautan publik dari platform lain (TikTok, X, Instagram publik) untuk memastikan backend dan tunnel normal.
   3. Restart runtime Colab (*Runtime → Disconnect and delete runtime*) agar mendapat alokasi IP baru.
-  4. Jika tetap sering terkena batasan YouTube, pertimbangkan menjalankan `backend/` secara lokal atau di VPS; dukungan opsional `cookies.txt` disiapkan untuk fase v1.1 (di luar cakupan MVP).
+  4. Jika tetap sering terkena batasan YouTube atau HTTP 429 Instagram, unggah file `cookies.txt` (format Netscape, jangan di-commit ke Git) ke sesi Colab lalu isi path-nya pada `YTDLP_COOKIES_FILE` di Sel 1, atau deploy `backend/` secara permanen memakai `backend/Dockerfile` (lihat `DEPLOY.md`).

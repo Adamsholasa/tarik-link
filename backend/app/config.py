@@ -37,6 +37,18 @@ def _parse_origins(raw: str | None) -> list[str]:
     return origins or list(DEFAULT_ALLOWED_ORIGINS)
 
 
+def _parse_bool_env(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    lowered = raw.strip().lower()
+    if lowered in {"1", "true", "yes", "on"}:
+        return True
+    if lowered in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
 @dataclass(frozen=True)
 class Settings:
     temp_dir: Path
@@ -44,6 +56,10 @@ class Settings:
     job_ttl_sec: int
     allowed_origins: list[str]
     api_key: str | None
+    ytdlp_cookies_file: Path | None
+    rate_limit_inspect_per_min: int
+    rate_limit_download_per_min: int
+    trust_proxy_headers: bool
     inspect_timeout_sec: int
     download_timeout_sec: int
     head_timeout_sec: int
@@ -56,6 +72,7 @@ class Settings:
 
 def load_settings() -> Settings:
     raw_api_key = os.getenv("API_KEY", "").strip()
+    raw_cookies = os.getenv("YTDLP_COOKIES_FILE", "").strip()
     temp_dir_raw = os.getenv("TEMP_DIR", "").strip() or _default_temp_dir()
     return Settings(
         temp_dir=Path(temp_dir_raw),
@@ -63,6 +80,10 @@ def load_settings() -> Settings:
         job_ttl_sec=_parse_int_env("JOB_TTL_SEC", default=600, minimum=30),
         allowed_origins=_parse_origins(os.getenv("ALLOWED_ORIGINS")),
         api_key=raw_api_key or None,
+        ytdlp_cookies_file=Path(raw_cookies) if raw_cookies else None,
+        rate_limit_inspect_per_min=_parse_int_env("RATE_LIMIT_INSPECT_PER_MIN", default=20, minimum=0),
+        rate_limit_download_per_min=_parse_int_env("RATE_LIMIT_DOWNLOAD_PER_MIN", default=10, minimum=0),
+        trust_proxy_headers=_parse_bool_env("TRUST_PROXY_HEADERS", default=True),
         inspect_timeout_sec=_parse_int_env("INSPECT_TIMEOUT_SEC", default=45, minimum=5),
         download_timeout_sec=_parse_int_env("DOWNLOAD_TIMEOUT_SEC", default=300, minimum=15),
         head_timeout_sec=_parse_int_env("HEAD_TIMEOUT_SEC", default=10, minimum=2),

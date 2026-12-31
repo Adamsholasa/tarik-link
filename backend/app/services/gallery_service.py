@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from app import config
 from app.config import settings
 from app.schemas import FilenameStyle, FormatOption, InspectResponse, PickerItem
 from app.services.url_router import InvalidURLError, validate_public_url
+from app.utils.errors import map_extractor_error
 from app.utils.sanitize import format_output_filename, sanitize_filename
 
 _IGNORED_EXTENSIONS = frozenset({".part", ".tmp", ".temp", ".ytdl"})
@@ -58,12 +60,15 @@ async def _terminate_process(proc: asyncio.subprocess.Process) -> None:
         await proc.wait()
 
 
+def _resolve_cookies_args() -> list[str]:
+    cookies_file = config.settings.ytdlp_cookies_file
+    if cookies_file and cookies_file.is_file():
+        return ["--cookies", str(cookies_file)]
+    return []
+
+
 def _extract_error_message(stderr_text: str, fallback: str) -> str:
-    lines = [line.strip() for line in stderr_text.splitlines() if line.strip()]
-    for line in reversed(lines):
-        if "error" in line.lower():
-            return line
-    return lines[-1] if lines else fallback
+    return map_extractor_error(stderr_text, fallback)
 
 
 def _normalize_platform(category: str | None, url: str) -> str:
@@ -238,6 +243,7 @@ async def inspect_gallery(url: str, *, timeout_sec: int | None = None) -> Inspec
     """Inspect a gallery/carousel post using `gallery-dl --dump-json` via list-arg subprocess exec."""
     cmd = [
         *_gallery_dl_base_cmd(),
+        *_resolve_cookies_args(),
         "--dump-json",
         "--range",
         f"1-{_MAX_INSPECT_ITEMS}",
@@ -440,6 +446,7 @@ async def download_gallery(
 
     cmd = [
         *_gallery_dl_base_cmd(),
+        *_resolve_cookies_args(),
         "--directory",
         str(raw_dir),
         "--no-mtime",
