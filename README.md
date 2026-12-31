@@ -1,65 +1,101 @@
-# SHOLIX (All your tools. One place.)
+<div align="center">
+  <a href="https://tarik-link.vercel.app/">
+    <img src="frontend/public/brand/sholix-symbol.png" alt="SHOLIX Symbol" height="56" />
+    &nbsp;&nbsp;
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="frontend/public/brand/sholix-wordmark-dark.png" />
+      <source media="(prefers-color-scheme: light)" srcset="frontend/public/brand/sholix-wordmark-light.png" />
+      <img src="frontend/public/brand/sholix-wordmark-light.png" alt="SHOLIX" height="44" />
+    </picture>
+  </a>
 
-Web App Progresif (**PWA**) bergaya **60-30-10 Bento** yang menggabungkan pengunduh media/file publik berbasis *smart routing* backend dengan **38 utilitas client-side** yang berjalan 100% di browser tanpa membebani server.
+  <p><strong>All your tools. One place.</strong></p>
 
-* **Demo Live:** [https://tarik-link.vercel.app/](https://tarik-link.vercel.app/)
+  <p>
+    Web App Progresif (<strong>PWA</strong>) yang menggabungkan pengunduh tautan media universal bergaya Cobalt dengan <strong>38 utilitas harian client-side</strong> yang berjalan 100% di browser tanpa login dan tanpa pelacak.
+  </p>
 
----
-
-## Arsitektur Produksi
-
-* **Frontend PWA ([`frontend/`](frontend/)):** React 19 + TypeScript + Tailwind CSS v4 + Framer Motion + `vite-plugin-pwa`, di-host di **Vercel** dengan dukungan install PWA (`beforeinstallprompt`), tema Terang & Gelap, dan `share_target` Android.
-* **Backend API ([`backend/`](backend/)):** FastAPI + Uvicorn + `yt-dlp` + `gallery-dl` + `FFmpeg` + `httpx` dalam container [`backend/Dockerfile`](backend/Dockerfile), siap jalan di **Railway**, **Hugging Face Spaces**, VPS, maupun runner sementara **Google Colab** ([`colab/`](colab/)).
-
----
-
-## Fitur Utama
-
-### 1. Universal Link Downloader (Ala Cobalt)
-
-* **Smart Routing:** Deteksi otomatis engine `yt-dlp`, `gallery-dl` (carousel/slideshow + Picker grid & `.zip`), atau streaming langsung `httpx`.
-* **Kecepatan & Kebersihan File:** Jalur `redirect`-first untuk CDN publik bebas cookie/referer, fallback streaming proxy server (`Content-Disposition: attachment`) untuk CDN ketat (TikTok, YouTube, Instagram, Facebook, Bilibili), mode **Audio** (`best`, `mp3`, `m4a`, `opus`, `wav`) dan **Mute**, serta 4 gaya nama file (`pretty`, `classic`, `basic`, `nerdy`).
-* **Keamanan Bawaan:** Validasi URL anti-SSRF, sanitasi nama file, CORS terkontrol (`ALLOWED_ORIGINS`), rate limiter per IP, opsional `X-API-Key` + `YTDLP_COOKIES_FILE`, serta auto-cleanup folder `/tmp/downloads/{job_id}/`.
-* **Integrasi Cepat:** `Paste & Unduh`, dukungan `#https://...` URL, `share_target` Android, serta riwayat lokal `localStorage`.
-
-### 2. Katalog 38 Tools Client-Side (Lazy-Loaded)
-
-Seluruh alat dipisah per *chunk* `React.lazy(...)` dengan fitur **Pin/Favorit**, **Terakhir Dipakai**, Accent Theme Picker, dan pencarian cepat `Ctrl+K`.
-
-| Kategori | Daftar Tool (100% di Browser) |
-| :--- | :--- |
-| **Maker (7)** | `QR Code Generator` (teks/URL/Wi-Fi, PNG/SVG), `Brat Text Generator`, `Photo Enhancer (Canvas HD)`, `Code Snippet Card`, `Watermark & Crop Rasio Foto`, `Hapus Background Foto & Logo` (AI & Mode Logo instan), `Penghilang Objek (Magic Eraser)` (Web Worker) |
-| **PDF & File (9)** | `Image Compressor & Converter` (WebP/JPEG/PNG), `Images to PDF & Gabung PDF`, `PDF Split & Putar Halaman`, `PDF ke Gambar` (`pdfjs-dist`), `Image Resizer Presisi`, `Tanda Tangan Digital & Tempel PDF` (kanvas & stempel `pdf-lib`), `Kompres PDF Lokal`, `Invoice & Kwitansi Kilat PDF`, `Video Lokal ke Audio` (`.wav` + potong durasi) |
-| **Dev & Teks (8)** | `JSON Formatter & Validator`, `Markdown Editor & Preview` (AST anti-XSS + ekspor `.md`), `Base64 & URL Encoder/Decoder`, `Word Counter & Case Converter`, `Password & SHA-256 Generator`, `Color Picker & WCAG Checker`, `Terbilang & Konverter Angka`, `Pembaca Teks Suara & Timer Baca` |
-| **Utilitas (10)** | `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`, `Konverter Satuan & Kecepatan Data`, `QR Code Scanner` (`jsqr` + kamera), `Split Bill / Patungan`, `Generator Link WhatsApp & QR`, `Pomodoro Focus & Stopwatch`, `Kalkulator Umur & Selisih Tanggal`, `Email Sementara (Temp Mail)` (`mail.tm` / `mail.gw`, OTP & sandbox HTML), `Perekam & Transkrip Rapat` (dual-layer + 4 pembicara) |
-| **Islami (4)** | `Kalkulator Zakat`, `Kalender & Konverter Hijriah`, `Tasbih Digital`, `Jadwal Sholat` (Kemenag RI + cache offline) |
+  <p>
+    <a href="https://tarik-link.vercel.app/">
+      <img src="https://img.shields.io/badge/Live%20Demo-tarik--link.vercel.app-623CEA?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" />
+    </a>
+    <img src="https://img.shields.io/badge/Client--Side%20Tools-38%20Tools-C7F36B?style=for-the-badge&labelColor=171827" alt="38 Client-Side Tools" />
+    <img src="https://img.shields.io/badge/React-19-171827?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-Strict-171827?style=for-the-badge&logo=typescript&logoColor=3178C6" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/Tailwind%20CSS-v4-171827?style=for-the-badge&logo=tailwindcss&logoColor=06B6D4" alt="Tailwind CSS v4" />
+    <img src="https://img.shields.io/badge/FastAPI-Python-171827?style=for-the-badge&logo=fastapi&logoColor=009688" alt="FastAPI" />
+    <img src="https://img.shields.io/badge/PWA-Installable-7957FF?style=for-the-badge" alt="PWA" />
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/License-MIT-FF806B?style=for-the-badge&labelColor=171827" alt="MIT License" />
+    </a>
+  </p>
+</div>
 
 ---
 
-## Struktur & Dokumentasi
+## Tampilan Aplikasi
 
-* [`PRD.md`](PRD.md) · [`AGENTS.md`](AGENTS.md) · [`PROGRESS.md`](PROGRESS.md) · [`DEPLOY.md`](DEPLOY.md)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Downloader (Light Mode SHOLIX Purple)</strong><br />
+      <img src="docs/screenshots/sholix-downloader-light.png" alt="SHOLIX Downloader Light Mode" />
+    </td>
+    <td width="50%" align="center">
+      <strong>Katalog 38 Tools (Dark Mode SHOLIX Deep Navy)</strong><br />
+      <img src="docs/screenshots/sholix-catalog-dark.png" alt="SHOLIX Catalog Dark Mode" />
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <strong>Tampilan Mobile (Floating Pill Bottom Nav)</strong><br />
+      <img src="docs/screenshots/sholix-mobile-view.png" alt="SHOLIX Mobile View" width="290" />
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Menjalankan Secara Lokal
+## Sorotan Utama
 
-### Backend (`backend/`)
+* **Tanpa Login · 100% di Browser · Tanpa Pelacak:** Seluruh 38 utilitas memproses file, PDF, audio, dan gambar langsung secara lokal di perangkat pengguna. Tidak ada akun, tidak ada *tracking script*, dan tidak ada upload paksa ke server.
+* **Arsitektur Hybrid Ringkas:**
+  * **Universal Link Downloader ([`backend/`](backend/)):** FastAPI + `yt-dlp` + `gallery-dl` + `FFmpeg` + `httpx` dalam container [`backend/Dockerfile`](backend/Dockerfile) di **Railway**, mendukung *smart routing* ala Cobalt (`redirect`-first atau fallback streaming proxy dengan `Content-Disposition: attachment`), Picker carousel/slideshow `.zip`, proteksi anti-SSRF, sanitasi nama file, dan rate limiter per IP.
+  * **38 Tools Client-Side ([`frontend/`](frontend/)):** Setiap tool dipisah via `React.lazy(...)` sehingga main bundle awal tetap ramping (`~167 kB` gzip) sementara library berat (`pdf-lib`, `pdfjs-dist`, `@imgly/background-removal`) hanya dimuat saat alatnya dibuka.
+* **Sistem Desain SHOLIX 60-30-10:** Mendukung **Light & Dark Mode** bertransisi melingkar (*View Transitions API*), **5 Accent Theme Picker** (`SHOLIX Purple`, `Warm Terracotta`, `Emerald`, `Ocean Blue`, `Coral`), **Command Palette (`Ctrl+K`)**, **Pin/Favorit & Terakhir Dipakai**, **PWA Installable + Android `share_target`**, serta audit aksesibilitas kontras **WCAG AA** (`>= 4.5:1`) dan target sentuh minimal `44px`.
 
-Pastikan Python 3.10+ dan `ffmpeg` tersedia di sistem:
+---
+
+## Katalog 38 Tools Client-Side
+
+| Kategori | Jumlah | Daftar Tool |
+| :--- | :---: | :--- |
+| **Maker** | 7 | `QR Code Generator` · `Brat Text Generator` · `Photo Enhancer (Canvas HD)` · `Code Snippet Card` · `Watermark & Crop Rasio Foto` · `Hapus Background Foto & Logo` · `Penghilang Objek (Magic Eraser)` |
+| **PDF & File** | 9 | `Image Compressor & Converter` · `Images to PDF & Gabung PDF` · `PDF Split & Putar Halaman` · `PDF ke Gambar` · `Image Resizer Presisi` · `Tanda Tangan Digital & Tempel PDF` · `Kompres PDF Lokal` · `Invoice & Kwitansi Kilat PDF` · `Video Lokal ke Audio` |
+| **Dev & Teks** | 8 | `JSON Formatter & Validator` · `Markdown Editor & Preview` · `Base64 & URL Encoder/Decoder` · `Word Counter & Case Converter` · `Password & SHA-256 Generator` · `Color Picker & WCAG Checker` · `Terbilang & Konverter Angka` · `Pembaca Teks Suara & Timer Baca` |
+| **Utilitas** | 10 | `Kalkulator Diskon & Cicilan` · `Kalkulator BMI & Target Tabungan` · `Konverter Satuan & Kecepatan Data` · `QR Code Scanner` · `Split Bill / Patungan` · `Generator Link WhatsApp & QR` · `Pomodoro Focus & Stopwatch` · `Kalkulator Umur & Selisih Tanggal` · `Email Sementara (Temp Mail)` · `Perekam & Transkrip Rapat` |
+| **Islami** | 4 | `Kalkulator Zakat` · `Kalender & Konverter Hijriah` · `Tasbih Digital` · `Jadwal Sholat` |
+
+---
+
+## Quick Start (Lokal)
+
+### 1. Backend Downloader (`backend/`)
+
+Pastikan **Python 3.10+** dan **`ffmpeg`** tersedia di sistem:
 
 ```bash
 cd backend
 python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
+# Linux / macOS: source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Cek status backend di `http://127.0.0.1:8000/api/health`.
+Cek kesehatan API di `http://127.0.0.1:8000/api/health`.
 
-### Frontend (`frontend/`)
+### 2. Frontend PWA (`frontend/`)
 
 ```bash
 cd frontend
@@ -67,11 +103,26 @@ npm install
 npm run dev
 ```
 
-Buka `http://localhost:5173`, lalu atur `http://127.0.0.1:8000` pada **Pengaturan → Backend Base URL** (atau isi `VITE_API_BASE_URL` di `frontend/.env.local`).
+Buka `http://localhost:5173`. Untuk menyambungkan Downloader ke backend lokal, isi `http://127.0.0.1:8000` di **Pengaturan → Backend Base URL** (atau atur `VITE_API_BASE_URL` di `frontend/.env.local`). Seluruh 38 tools di halaman `#tools` langsung berfungsi penuh tanpa backend.
 
 ---
 
-## Deploy
+## Struktur & Dokumentasi
 
-* **Backend 24/7:** Jalankan container [`backend/Dockerfile`](backend/Dockerfile) di **Railway**, **Hugging Face Spaces** (lihat [`DEPLOY.md`](DEPLOY.md)), atau pakai runner pribadi [`colab/README.md`](colab/README.md).
-* **Frontend PWA (Vercel / Cloudflare Pages):** Set **Root Directory** ke `frontend`, Build Command `npm run build`, Output Directory `dist`, serta env var `VITE_API_BASE_URL` menuju URL backend produksi. Jangan lupa memasukkan origin domain frontend ke `ALLOWED_ORIGINS` backend.
+```text
+.
+├── backend/              # API FastAPI (yt-dlp, gallery-dl, FFmpeg, anti-SSRF)
+├── frontend/             # PWA React 19 + TypeScript + Tailwind v4 + 38 Tools
+├── docs/
+│   ├── screenshots/      # Showcase UI Light, Dark, & Mobile
+│   ├── colab/            # Arsip notebook legacy runner Google Colab
+│   ├── PRD.md            # Spesifikasi produk & kontrak API
+│   ├── DEPLOY.md         # Panduan deploy produksi & CORS
+│   ├── PROGRESS.md       # Log perkembangan tiap milestone
+│   └── AGENTS.md         # Pedoman arsitektur & keamanan repo
+├── .gitignore
+├── LICENSE
+└── README.md
+```
+
+* Panduan Deploy: [`docs/DEPLOY.md`](docs/DEPLOY.md) · Spesifikasi Produk: [`docs/PRD.md`](docs/PRD.md) · Log Progres: [`docs/PROGRESS.md`](docs/PROGRESS.md) · Panduan Agen: [`docs/AGENTS.md`](docs/AGENTS.md) · Lisensi: [`LICENSE`](LICENSE)

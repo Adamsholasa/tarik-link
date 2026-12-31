@@ -904,6 +904,8 @@ export default function App() {
           isOpen={settingsOpen}
           settings={settings}
           historyCount={history.length}
+          canInstallPwa={canInstall}
+          onInstallPwa={() => void promptInstall()}
           onClose={() => setSettingsOpen(false)}
           onSave={handleSaveSettings}
           onClearHistory={handleClearHistory}

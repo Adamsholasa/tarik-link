@@ -1,12 +1,10 @@
-export type TempMailProvider = 'mail.tm' | 'mail.gw';
+export type TempMailProvider = 'catchmail.io';
 
 export interface TempMailSession {
   provider: TempMailProvider;
   address: string;
-  password: string;
-  token: string;
-  accountId: string;
   createdAt: number;
+  seenIds: string[];
 }
 
 export interface TempMailMessageSummary {
@@ -17,7 +15,7 @@ export interface TempMailMessageSummary {
   intro: string;
   seen: boolean;
   createdAt: string;
-  hasAttachments: boolean;
+  sizeBytes?: number;
 }
 
 export interface TempMailMessageDetail extends TempMailMessageSummary {
@@ -25,36 +23,22 @@ export interface TempMailMessageDetail extends TempMailMessageSummary {
   html: string;
 }
 
+export class TempMailRateLimitError extends Error {
+  retryAfterSec: number;
+
+  constructor(retryAfterSec: number, message?: string) {
+    super(
+      message ||
+        `Batas permintaan Catchmail tercapai. Tunggu ${retryAfterSec} detik sebelum mencoba lagi.`,
+    );
+    this.name = 'TempMailRateLimitError';
+    this.retryAfterSec = retryAfterSec;
+  }
+}
+
 const SESSION_STORAGE_KEY = 'sholix_tempmail_session_v1';
-
-const PROVIDER_BASE_URL: Record<TempMailProvider, string> = {
-  'mail.tm': 'https://api.mail.tm',
-  'mail.gw': 'https://api.mail.gw',
-};
-
-function getJsonHeaders(token?: string): Record<string, string> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  return headers;
-}
-
-function extractCollection(payload: unknown): Array<Record<string, unknown>> {
-  if (Array.isArray(payload)) {
-    return payload.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'));
-  }
-  if (payload && typeof payload === 'object') {
-    const member = (payload as Record<string, unknown>)['hydra:member'];
-    if (Array.isArray(member)) {
-      return member.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'));
-    }
-  }
-  return [];
-}
+const CATCHMAIL_DOMAIN = 'catchmail.io';
+const PROXY_ENDPOINT = '/api/tempmail';
 
 function randomAlphaNum(length: number): string {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -107,7 +91,6 @@ export function extractOtpCodes(sourceText: string): string[] {
     }
   };
 
-  // Priority 1: numeric 4-8 digit codes close to verification/OTP keywords.
   const keywordRegex =
     /(?:\b(?:otp|kode|code|pin|verifikasi|verification|verify|token|passcode|sandi|security)\b[^\d\n]{0,36})(\b\d{4,8}\b)/gi;
   let kwMatch: RegExpExecArray | null;
@@ -115,7 +98,6 @@ export function extractOtpCodes(sourceText: string): string[] {
     pushUnique(kwMatch[1]);
   }
 
-  // Priority 2: standalone 4-8 digit numbers if keyword context wasn't explicit.
   const standaloneRegex = /\b(\d{4,8})\b/g;
   let numMatch: RegExpExecArray | null;
   while ((numMatch = standaloneRegex.exec(sourceText)) !== null) {
@@ -135,21 +117,17 @@ export function loadTempMailSession(): TempMailSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<TempMailSession>;
     if (
-      (parsed.provider === 'mail.tm' || parsed.provider === 'mail.gw') &&
+      parsed.provider === 'catchmail.io' &&
       typeof parsed.address === 'string' &&
-      parsed.address.includes('@') &&
-      typeof parsed.password === 'string' &&
-      typeof parsed.token === 'string' &&
-      parsed.token.length > 0 &&
-      typeof parsed.accountId === 'string'
+      parsed.address.toLowerCase().endsWith(`@${CATCHMAIL_DOMAIN}`)
     ) {
       return {
-        provider: parsed.provider,
-        address: parsed.address,
-        password: parsed.password,
-        token: parsed.token,
-        accountId: parsed.accountId,
+        provider: 'catchmail.io',
+        address: parsed.address.toLowerCase(),
         createdAt: typeof parsed.createdAt === 'number' ? parsed.createdAt : Date.now(),
+        seenIds: Array.isArray(parsed.seenIds)
+          ? parsed.seenIds.filter((id): id is string => typeof id === 'string')
+          : [],
       };
     }
   } catch {
@@ -174,204 +152,189 @@ export function clearTempMailSession(): void {
   }
 }
 
-async function fetchDomainsFromProvider(provider: TempMailProvider): Promise<string[]> {
-  const baseUrl = PROVIDER_BASE_URL[provider];
-  const res = await fetch(`${baseUrl}/domains`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-  });
-  if (!res.ok) {
-    throw new Error(`Provider ${provider} mengembalikan status ${res.status}`);
-  }
-  const json = (await res.json()) as unknown;
-  const rows = extractCollection(json);
-  return rows
-    .filter((row) => row.isActive !== false && row.isPrivate !== true)
-    .map((row) => (typeof row.domain === 'string' ? row.domain.trim() : ''))
-    .filter((d) => d.length > 0);
-}
-
-async function resolveProviderAndDomains(): Promise<{
-  provider: TempMailProvider;
-  domains: string[];
-}> {
-  try {
-    const tmDomains = await fetchDomainsFromProvider('mail.tm');
-    if (tmDomains.length > 0) {
-      return { provider: 'mail.tm', domains: tmDomains };
-    }
-  } catch {
-    // Fallback cleanly to mail.gw below.
-  }
-
-  try {
-    const gwDomains = await fetchDomainsFromProvider('mail.gw');
-    if (gwDomains.length > 0) {
-      return { provider: 'mail.gw', domains: gwDomains };
-    }
-  } catch {
-    // Both providers failed or blocked.
-  }
-
-  throw new Error(
-    'Layanan domain email sementara (mail.tm / mail.gw) sedang sibuk atau diblokir jaringan.',
-  );
-}
-
-async function requestToken(
-  provider: TempMailProvider,
-  address: string,
-  password: string,
-): Promise<{ token: string; id: string }> {
-  const baseUrl = PROVIDER_BASE_URL[provider];
-  const res = await fetch(`${baseUrl}/token`, {
-    method: 'POST',
-    headers: getJsonHeaders(),
-    body: JSON.stringify({ address, password }),
-  });
-  if (!res.ok) {
-    throw new Error(`Gagal membuat token sesi email (${res.status}).`);
-  }
-  const data = (await res.json()) as { token?: string; id?: string };
-  if (!data.token) {
-    throw new Error('Server tidak mengembalikan token otentikasi.');
-  }
-  return { token: data.token, id: data.id || '' };
-}
-
-export async function createTempMailSession(customPrefix?: string): Promise<TempMailSession> {
-  const { provider, domains } = await resolveProviderAndDomains();
-  const baseUrl = PROVIDER_BASE_URL[provider];
-  const chosenDomain = domains[0];
-
+export function createTempMailSession(customPrefix?: string): TempMailSession {
   const cleanCustom = customPrefix ? sanitizePrefix(customPrefix) : '';
-  const localPart = cleanCustom || `sholix${randomAlphaNum(7)}`;
-  const address = `${localPart}@${chosenDomain}`;
-  const password = `Shx!${randomAlphaNum(14)}`;
-
-  const accountRes = await fetch(`${baseUrl}/accounts`, {
-    method: 'POST',
-    headers: getJsonHeaders(),
-    body: JSON.stringify({ address, password }),
-  });
-
-  if (accountRes.status === 422) {
-    throw new Error('Nama alamat tersebut sudah terpakai. Coba nama lain atau kosongkan untuk acak.');
-  }
-  if (!accountRes.ok) {
-    throw new Error(`Gagal membuat akun email sementara (HTTP ${accountRes.status}).`);
-  }
-
-  const accountData = (await accountRes.json()) as { id?: string; address?: string };
-  const tokenData = await requestToken(provider, address, password);
-
+  const localPart = cleanCustom || `sholix.${randomAlphaNum(6)}`;
   const session: TempMailSession = {
-    provider,
-    address: accountData.address || address,
-    password,
-    token: tokenData.token,
-    accountId: accountData.id || tokenData.id || '',
+    provider: 'catchmail.io',
+    address: `${localPart}@${CATCHMAIL_DOMAIN}`,
     createdAt: Date.now(),
+    seenIds: [],
   };
-
   saveTempMailSession(session);
   return session;
 }
 
-async function fetchWithAutoReauth(
-  session: TempMailSession,
-  path: string,
-  init: RequestInit,
-): Promise<{ response: Response; updatedSession: TempMailSession }> {
-  const baseUrl = PROVIDER_BASE_URL[session.provider];
-  let current = session;
-
-  let response = await fetch(`${baseUrl}${path}`, {
-    ...init,
-    headers: getJsonHeaders(current.token),
-  });
-
-  if (response.status === 401 && current.password) {
-    const refreshed = await requestToken(current.provider, current.address, current.password);
-    current = { ...current, token: refreshed.token };
-    saveTempMailSession(current);
-
-    response = await fetch(`${baseUrl}${path}`, {
-      ...init,
-      headers: getJsonHeaders(current.token),
-    });
+function parseRetryAfterSeconds(res: Response): number {
+  const header = res.headers.get('Retry-After');
+  if (header) {
+    const parsed = Number.parseInt(header.trim(), 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.min(120, parsed);
+    }
   }
-
-  return { response, updatedSession: current };
+  return 20;
 }
 
-function mapSummary(raw: Record<string, unknown>): TempMailMessageSummary {
-  const fromObj = raw.from && typeof raw.from === 'object' ? (raw.from as Record<string, unknown>) : {};
+function parseFromField(rawFrom: unknown): { fromName: string; fromAddress: string } {
+  if (rawFrom && typeof rawFrom === 'object') {
+    const obj = rawFrom as Record<string, unknown>;
+    return {
+      fromName: typeof obj.name === 'string' ? obj.name.trim() : '',
+      fromAddress: typeof obj.address === 'string' ? obj.address.trim() : 'pengirim@tidak-diketahui',
+    };
+  }
+  if (typeof rawFrom === 'string') {
+    const trimmed = rawFrom.trim();
+    const angleMatch = /^(.*)<([^>]+)>$/.exec(trimmed);
+    if (angleMatch) {
+      return {
+        fromName: angleMatch[1].replace(/^["']|["']$/g, '').trim(),
+        fromAddress: angleMatch[2].trim(),
+      };
+    }
+    return {
+      fromName: '',
+      fromAddress: trimmed || 'pengirim@tidak-diketahui',
+    };
+  }
+  return { fromName: '', fromAddress: 'pengirim@tidak-diketahui' };
+}
+
+function extractMessageRows(payload: unknown): Array<Record<string, unknown>> {
+  if (Array.isArray(payload)) {
+    return payload.filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'));
+  }
+  if (payload && typeof payload === 'object') {
+    const obj = payload as Record<string, unknown>;
+    const list = obj.messages ?? obj.data ?? obj.items ?? obj['hydra:member'];
+    if (Array.isArray(list)) {
+      return list.filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'));
+    }
+  }
+  return [];
+}
+
+function mapSummary(raw: Record<string, unknown>, seenSet: Set<string>): TempMailMessageSummary {
+  const id = String(raw.id || '');
+  const { fromName, fromAddress } = parseFromField(raw.from);
+  const subject =
+    typeof raw.subject === 'string' && raw.subject.trim() ? raw.subject.trim() : '(Tanpa Subjek)';
+  const createdAt =
+    typeof raw.date === 'string'
+      ? raw.date
+      : typeof raw.createdAt === 'string'
+        ? raw.createdAt
+        : typeof raw.received_at === 'string'
+          ? raw.received_at
+          : '';
+  const intro =
+    typeof raw.intro === 'string'
+      ? raw.intro
+      : typeof raw.snippet === 'string'
+        ? raw.snippet
+        : '';
+
   return {
-    id: String(raw.id || ''),
-    fromName: typeof fromObj.name === 'string' && fromObj.name.trim() ? fromObj.name.trim() : '',
-    fromAddress: typeof fromObj.address === 'string' ? fromObj.address : 'pengirim@tidak-diketahui',
-    subject: typeof raw.subject === 'string' && raw.subject.trim() ? raw.subject : '(Tanpa Subjek)',
-    intro: typeof raw.intro === 'string' ? raw.intro : '',
-    seen: Boolean(raw.seen),
-    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
-    hasAttachments: Boolean(raw.hasAttachments),
+    id,
+    fromName,
+    fromAddress,
+    subject,
+    intro,
+    seen: Boolean(raw.seen) || seenSet.has(id),
+    createdAt,
+    sizeBytes: typeof raw.size === 'number' ? raw.size : undefined,
   };
 }
 
-export async function fetchInboxMessages(session: TempMailSession): Promise<{
-  messages: TempMailMessageSummary[];
-  updatedSession: TempMailSession;
-}> {
-  const { response, updatedSession } = await fetchWithAutoReauth(session, '/messages', {
+export async function fetchInboxMessages(
+  session: TempMailSession,
+): Promise<TempMailMessageSummary[]> {
+  const url = `${PROXY_ENDPOINT}?action=mailbox&address=${encodeURIComponent(session.address)}`;
+  const res = await fetch(url, {
     method: 'GET',
+    headers: { Accept: 'application/json' },
   });
 
-  if (!response.ok) {
-    throw new Error(`Gagal memuat kotak masuk (HTTP ${response.status}).`);
+  if (res.status === 429) {
+    throw new TempMailRateLimitError(parseRetryAfterSeconds(res));
+  }
+  if (res.status === 404) {
+    return [];
+  }
+  if (!res.ok) {
+    throw new Error(`Gagal memuat kotak masuk (HTTP ${res.status}).`);
   }
 
-  const json = (await response.json()) as unknown;
-  const messages = extractCollection(json)
-    .map(mapSummary)
+  const payload = (await res.json()) as unknown;
+  const seenSet = new Set(session.seenIds);
+  return extractMessageRows(payload)
+    .map((row) => mapSummary(row, seenSet))
     .filter((item) => item.id.length > 0);
+}
 
-  return { messages, updatedSession };
+function readBodyTextAndHtml(raw: Record<string, unknown>, fallbackIntro: string): {
+  text: string;
+  html: string;
+} {
+  const bodyObj =
+    raw.body && typeof raw.body === 'object' ? (raw.body as Record<string, unknown>) : null;
+
+  let htmlContent = '';
+  const rawHtml = bodyObj?.html ?? raw.html ?? raw.body_html;
+  if (Array.isArray(rawHtml)) {
+    htmlContent = rawHtml.filter((part): part is string => typeof part === 'string').join('\n');
+  } else if (typeof rawHtml === 'string') {
+    htmlContent = rawHtml;
+  }
+
+  const rawText = bodyObj?.text ?? raw.text ?? raw.body_text ?? raw.plain;
+  const textString = typeof rawText === 'string' ? rawText : '';
+  const plainText = textString.trim()
+    ? textString
+    : htmlContent
+      ? stripHtmlForPlainFallback(htmlContent)
+      : fallbackIntro;
+
+  return { text: plainText, html: htmlContent };
 }
 
 export async function fetchMessageDetail(
   session: TempMailSession,
   messageId: string,
 ): Promise<{ detail: TempMailMessageDetail; updatedSession: TempMailSession }> {
-  const { response, updatedSession } = await fetchWithAutoReauth(
-    session,
-    `/messages/${encodeURIComponent(messageId)}`,
-    { method: 'GET' },
-  );
+  const url = `${PROXY_ENDPOINT}?action=message&id=${encodeURIComponent(messageId)}&mailbox=${encodeURIComponent(session.address)}`;
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
 
-  if (!response.ok) {
-    throw new Error(`Gagal membaca isi pesan (HTTP ${response.status}).`);
+  if (res.status === 429) {
+    throw new TempMailRateLimitError(parseRetryAfterSeconds(res));
+  }
+  if (!res.ok) {
+    throw new Error(`Gagal membaca isi pesan (HTTP ${res.status}).`);
   }
 
-  const raw = (await response.json()) as Record<string, unknown>;
-  const summary = mapSummary(raw);
+  const raw = (await res.json()) as Record<string, unknown>;
+  const nextSeen = session.seenIds.includes(messageId)
+    ? session.seenIds
+    : [...session.seenIds, messageId];
+  const updatedSession: TempMailSession = {
+    ...session,
+    seenIds: nextSeen,
+  };
+  saveTempMailSession(updatedSession);
 
-  let htmlContent = '';
-  if (Array.isArray(raw.html)) {
-    htmlContent = raw.html.filter((part): part is string => typeof part === 'string').join('\n');
-  } else if (typeof raw.html === 'string') {
-    htmlContent = raw.html;
-  }
-
-  const textRaw = typeof raw.text === 'string' ? raw.text : '';
-  const plainText = textRaw.trim() ? textRaw : htmlContent ? stripHtmlForPlainFallback(htmlContent) : summary.intro;
+  const summary = mapSummary(raw, new Set(nextSeen));
+  const { text, html } = readBodyTextAndHtml(raw, summary.intro);
 
   return {
     detail: {
       ...summary,
       seen: true,
-      text: plainText,
-      html: htmlContent,
+      text,
+      html,
     },
     updatedSession,
   };
@@ -380,16 +343,17 @@ export async function fetchMessageDetail(
 export async function deleteMessageById(
   session: TempMailSession,
   messageId: string,
-): Promise<TempMailSession> {
-  const { response, updatedSession } = await fetchWithAutoReauth(
-    session,
-    `/messages/${encodeURIComponent(messageId)}`,
-    { method: 'DELETE' },
-  );
+): Promise<void> {
+  const url = `${PROXY_ENDPOINT}?action=delete&id=${encodeURIComponent(messageId)}&mailbox=${encodeURIComponent(session.address)}`;
+  const res = await fetch(url, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+  });
 
-  if (!response.ok && response.status !== 204 && response.status !== 404) {
-    throw new Error(`Gagal menghapus pesan (HTTP ${response.status}).`);
+  if (res.status === 429) {
+    throw new TempMailRateLimitError(parseRetryAfterSeconds(res));
   }
-
-  return updatedSession;
+  if (!res.ok && res.status !== 204 && res.status !== 404) {
+    throw new Error(`Gagal menghapus pesan (HTTP ${res.status}).`);
+  }
 }

@@ -6,7 +6,7 @@
   /* 30% Secondary (Surface, Elevated Subtle, Borders, Deep Navy Ink) */
   --bg-surface: #ffffff;
   --bg-subtle: #ece9e1;
-  --surface-glass: rgba(255, 255, 255, 0.8);
+  --surface-glass: rgba(255, 255, 255, 0.9);
   --border-default: rgba(23, 24, 39, 0.22);
   --border-soft: rgba(23, 24, 39, 0.1);
   --text-primary: #171827;
@@ -55,7 +55,7 @@
   /* 30% Secondary (Deep Navy SHOLIX Cards, Elevated Panels, Off White Ink) */
   --bg-surface: #171827;
   --bg-subtle: #1f2135;
-  --surface-glass: rgba(23, 24, 39, 0.82);
+  --surface-glass: rgba(23, 24, 39, 0.88);
   --border-default: rgba(245, 243, 238, 0.22);
   --border-soft: rgba(245, 243, 238, 0.11);
   --text-primary: #f5f3ee;
@@ -273,11 +273,10 @@
 /* Capped Liquid Glass surface exclusively for floating chrome (R-10 compliant) */
 .liquid-glass {
   background-color: var(--surface-glass);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  @apply backdrop-blur-[18px] backdrop-saturate-150;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 10px 28px rgba(0, 0, 0, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 32px rgba(0, 0, 0, 0.18);
 }
 
 /* Container queries for size-aware cards across sidebar & viewport states */

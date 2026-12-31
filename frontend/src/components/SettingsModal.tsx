@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { AnimatePresence, motion, useDragControls } from 'framer-motion';
+import { Smartphone } from 'lucide-react';
 
 import { ApiError, checkHealth } from '../services/apiClient';
 import type {
@@ -25,6 +26,8 @@ interface SettingsModalProps {
   isOpen: boolean;
   settings: AppSettings;
   historyCount: number;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
   onClose: () => void;
   onSave: (next: Partial<AppSettings>) => void;
   onClearHistory: () => void;
@@ -99,6 +102,8 @@ export function SettingsModal({
   isOpen,
   settings,
   historyCount,
+  canInstallPwa = false,
+  onInstallPwa,
   onClose,
   onSave,
   onClearHistory,
@@ -338,6 +343,28 @@ export function SettingsModal({
 
             <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
+              {canInstallPwa && onInstallPwa && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--accent)]/30 bg-[var(--bg-ground)] px-3.5 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[var(--text-primary)]">
+                      Instal Aplikasi PWA
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Tambahkan SHOLIX ke layar utama HP atau desktop untuk akses cepat.
+                    </p>
+                  </div>
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    type="button"
+                    onClick={onInstallPwa}
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+                  >
+                    <Smartphone className="h-4 w-4" aria-hidden="true" />
+                    Instal App
+                  </motion.button>
+                </div>
+              )}
+
               <div>
                 <label
                   htmlFor="settings-backend-url"

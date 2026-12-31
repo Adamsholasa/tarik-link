@@ -55,7 +55,7 @@ export function MobileBottomNav({
     <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-4 lg:hidden">
       <nav
         aria-label="Navigasi cepat mobile"
-        className="pointer-events-auto liquid-glass grid w-full max-w-[356px] grid-cols-3 gap-1 rounded-full border border-[var(--border-soft)] p-1.5"
+        className="pointer-events-auto liquid-glass grid w-full max-w-[356px] grid-cols-3 gap-1 rounded-full border border-[var(--border-default)] p-1.5"
       >
         {items.map((item) => {
           const Icon = item.icon;

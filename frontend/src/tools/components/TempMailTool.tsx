@@ -10,6 +10,7 @@ import QRCode from 'qrcode';
 import {
   ArrowLeft,
   Check,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -32,6 +33,7 @@ import {
   fetchInboxMessages,
   fetchMessageDetail,
   loadTempMailSession,
+  TempMailRateLimitError,
   type TempMailMessageDetail,
   type TempMailMessageSummary,
   type TempMailSession,
@@ -40,7 +42,7 @@ import {
 type BodyViewMode = 'text' | 'html';
 
 const HOLD_DURATION_MS = 1200;
-const AUTO_REFRESH_INTERVAL_MS = 10000;
+const AUTO_REFRESH_INTERVAL_MS = 25000;
 
 function formatRelativeTime(isoString: string): string {
   if (!isoString) return 'Baru saja';
@@ -64,8 +66,8 @@ export default function TempMailTool() {
 
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [showQr, setShowQr] = useState(false);
+  const [rateLimitSec, setRateLimitSec] = useState(0);
 
-  const [isCreating, setIsCreating] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isOpeningMsg, setIsOpeningMsg] = useState(false);
   const [deletingMsgId, setDeletingMsgId] = useState<string | null>(null);
@@ -75,7 +77,6 @@ export default function TempMailTool() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Hold-to-Confirm state for replacing active address
   const [holdProgress, setHoldProgress] = useState(0);
   const [isHoldingReplace, setIsHoldingReplace] = useState(false);
   const holdRafRef = useRef<number | null>(null);
@@ -99,50 +100,58 @@ export default function TempMailTool() {
     return () => stopHoldReplace(true);
   }, [stopHoldReplace]);
 
+  // Countdown timer when Catchmail returns HTTP 429
+  useEffect(() => {
+    if (rateLimitSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setRateLimitSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [rateLimitSec]);
+
+  const handleApiError = useCallback((err: unknown, fallbackText: string) => {
+    if (err instanceof TempMailRateLimitError) {
+      setRateLimitSec(err.retryAfterSec);
+      setErrorMsg(null);
+      return;
+    }
+    setErrorMsg(err instanceof Error ? err.message : fallbackText);
+  }, []);
+
   const handleRefreshInbox = useCallback(
     async (activeSession?: TempMailSession) => {
       const target = activeSession ?? session;
-      if (!target) return;
+      if (!target || rateLimitSec > 0) return;
       setIsRefreshing(true);
       setErrorMsg(null);
       try {
-        const { messages: nextMsgs, updatedSession } = await fetchInboxMessages(target);
-        if (updatedSession.token !== target.token) {
-          setSession(updatedSession);
-        }
+        const nextMsgs = await fetchInboxMessages(target);
         setMessages(nextMsgs);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Gagal menyegarkan kotak masuk.');
+        handleApiError(err, 'Gagal menyegarkan kotak masuk.');
       } finally {
         setIsRefreshing(false);
       }
     },
-    [session],
+    [handleApiError, rateLimitSec, session],
   );
 
   const handleGenerateAddress = useCallback(
     async (prefix?: string) => {
-      setIsCreating(true);
       setErrorMsg(null);
       setStatusMsg(null);
-      try {
-        const nextSession = await createTempMailSession(prefix);
-        setSession(nextSession);
-        setMessages([]);
-        setSelectedDetail(null);
-        setBodyMode('text');
-        setStatusMsg(`Alamat sementara siap: ${nextSession.address}`);
-        await handleRefreshInbox(nextSession);
-      } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Gagal membuat alamat email baru.');
-      } finally {
-        setIsCreating(false);
-      }
+      const nextSession = createTempMailSession(prefix);
+      setSession(nextSession);
+      setMessages([]);
+      setSelectedDetail(null);
+      setBodyMode('text');
+      setStatusMsg(`Alamat sementara siap: ${nextSession.address}`);
+      await handleRefreshInbox(nextSession);
     },
     [handleRefreshInbox],
   );
 
-  // Auto-initialize once on first visit when no session exists in localStorage
+  // Auto-initialize once on first visit when no Catchmail session exists
   useEffect(() => {
     if (autoInitRef.current) return;
     autoInitRef.current = true;
@@ -153,14 +162,14 @@ export default function TempMailTool() {
     }
   }, [handleGenerateAddress, handleRefreshInbox, session]);
 
-  // Auto-refresh polling every 10 seconds when active
+  // Auto-refresh polling every 25 seconds (respecting Catchmail 20s rate window)
   useEffect(() => {
-    if (!session || !autoRefresh) return;
+    if (!session || !autoRefresh || rateLimitSec > 0) return;
     const timer = window.setInterval(() => {
       void handleRefreshInbox(session);
     }, AUTO_REFRESH_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [autoRefresh, handleRefreshInbox, session]);
+  }, [autoRefresh, handleRefreshInbox, rateLimitSec, session]);
 
   // Render QR code when toggled on
   useEffect(() => {
@@ -186,7 +195,7 @@ export default function TempMailTool() {
   }, [session?.address, showQr]);
 
   const startHoldReplace = () => {
-    if (isCreating || isHoldingReplace) return;
+    if (isHoldingReplace) return;
     setIsHoldingReplace(true);
     holdStartRef.current = performance.now();
 
@@ -225,44 +234,40 @@ export default function TempMailTool() {
     setMessages([]);
     setSelectedDetail(null);
     setShowQr(false);
+    setRateLimitSec(0);
     setErrorMsg(null);
     setStatusMsg('Sesi email sementara telah dihapus dari perangkat.');
   };
 
   const handleOpenMessage = async (msgId: string) => {
-    if (!session) return;
+    if (!session || rateLimitSec > 0) return;
     setIsOpeningMsg(true);
     setErrorMsg(null);
     try {
       const { detail, updatedSession } = await fetchMessageDetail(session, msgId);
-      if (updatedSession.token !== session.token) {
-        setSession(updatedSession);
-      }
+      setSession(updatedSession);
       setSelectedDetail(detail);
       setBodyMode('text');
       setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, seen: true } : m)));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal membuka isi email.');
+      handleApiError(err, 'Gagal membuka isi email.');
     } finally {
       setIsOpeningMsg(false);
     }
   };
 
   const handleDeleteMessage = async (msgId: string) => {
-    if (!session) return;
+    if (!session || rateLimitSec > 0) return;
     setDeletingMsgId(msgId);
     setErrorMsg(null);
     try {
-      const updatedSession = await deleteMessageById(session, msgId);
-      if (updatedSession.token !== session.token) {
-        setSession(updatedSession);
-      }
+      await deleteMessageById(session, msgId);
       setMessages((prev) => prev.filter((m) => m.id !== msgId));
       if (selectedDetail?.id === msgId) {
         setSelectedDetail(null);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus pesan.');
+      handleApiError(err, 'Gagal menghapus pesan.');
     } finally {
       setDeletingMsgId(null);
     }
@@ -317,7 +322,7 @@ export default function TempMailTool() {
             </span>
             {session ? (
               <span className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-ground)] px-2.5 py-1 text-xs font-semibold font-mono-tabular text-[var(--text-secondary)]">
-                Provider: {session.provider}
+                @{session.provider}
               </span>
             ) : null}
           </div>
@@ -359,16 +364,15 @@ export default function TempMailTool() {
           ) : (
             <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-4 space-y-3">
               <p className="text-sm text-[var(--text-secondary)]">
-                Belum ada sesi email sementara aktif. Buat alamat baru di bawah ini.
+                Belum ada sesi email sementara aktif. Klik tombol di bawah untuk langsung membuat alamat @catchmail.io.
               </p>
               <button
                 type="button"
-                disabled={isCreating}
-                onClick={() => handleGenerateAddress(customPrefix)}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-bold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-55"
+                onClick={() => void handleGenerateAddress(customPrefix)}
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-bold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
               >
                 <Mail className="h-4 w-4" aria-hidden="true" />
-                {isCreating ? 'Membuat Alamat...' : 'Buat Alamat Email Baru'}
+                Buat Alamat Email Baru
               </button>
             </div>
           )}
@@ -396,10 +400,12 @@ export default function TempMailTool() {
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-ground)] px-4 py-3">
             <div>
               <p id="tempmail-autorefresh-label" className="text-sm font-semibold text-[var(--text-primary)]">
-                Auto-Refresh (10 detik)
+                Auto-Refresh (25 detik)
               </p>
               <p className="text-xs text-[var(--text-secondary)]">
-                {autoRefresh ? 'Aktif memantau pesan masuk otomatis.' : 'Nonaktif. Gunakan tombol refresh manual.'}
+                {autoRefresh
+                  ? 'Aktif memantau kotak masuk setiap 25 detik.'
+                  : 'Nonaktif. Gunakan tombol refresh manual.'}
               </p>
             </div>
             <SquashToggle
@@ -418,21 +424,25 @@ export default function TempMailTool() {
               >
                 Prefix Username Kustom (opsional, kosongkan untuk acak)
               </label>
-              <input
-                id="tempmail-prefix-input"
-                type="text"
-                value={customPrefix}
-                onChange={(e) => setCustomPrefix(e.target.value)}
-                placeholder="Contoh: proyek.uji"
-                className="min-h-[44px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 text-sm font-mono-tabular text-[var(--text-primary)]"
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  id="tempmail-prefix-input"
+                  type="text"
+                  value={customPrefix}
+                  onChange={(e) => setCustomPrefix(e.target.value)}
+                  placeholder="Contoh: proyek.uji"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 text-sm font-mono-tabular text-[var(--text-primary)]"
+                />
+                <span className="shrink-0 text-xs font-semibold font-mono-tabular text-[var(--text-secondary)]">
+                  @catchmail.io
+                </span>
+              </div>
             </div>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              {session ? (
+            {session ? (
+              <div className="flex flex-col gap-2.5 sm:flex-row">
                 <button
                   type="button"
-                  disabled={isCreating}
                   onPointerDown={startHoldReplace}
                   onPointerUp={() => stopHoldReplace(true)}
                   onPointerLeave={() => stopHoldReplace(true)}
@@ -441,7 +451,7 @@ export default function TempMailTool() {
                   onKeyDown={handleHoldKeyDown}
                   onKeyUp={handleHoldKeyUp}
                   aria-label="Tahan 1,2 detik untuk mengganti alamat email baru"
-                  className="relative inline-flex min-h-[46px] flex-1 select-none items-center justify-center gap-2 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
+                  className="relative inline-flex min-h-[46px] flex-1 select-none items-center justify-center gap-2 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                 >
                   <span
                     aria-hidden="true"
@@ -451,21 +461,12 @@ export default function TempMailTool() {
                     }}
                     className="pointer-events-none absolute inset-0 origin-left bg-[var(--accent)]/20"
                   />
-                  <RefreshCw
-                    className={`relative z-[1] h-4 w-4 ${isCreating ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
+                  <RefreshCw className="relative z-[1] h-4 w-4" aria-hidden="true" />
                   <span className="relative z-[1]">
-                    {isCreating
-                      ? 'Membuat Alamat...'
-                      : isHoldingReplace
-                        ? 'Tahan 1.2 detik...'
-                        : 'Ganti Alamat Baru (Tahan)'}
+                    {isHoldingReplace ? 'Tahan 1.2 detik...' : 'Ganti Alamat Baru (Tahan)'}
                   </span>
                 </button>
-              ) : null}
 
-              {session ? (
                 <button
                   type="button"
                   onClick={handleDeleteSession}
@@ -474,12 +475,24 @@ export default function TempMailTool() {
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                   Hapus Sesi
                 </button>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </div>
         </div>
 
         <div className="space-y-3">
+          {rateLimitSec > 0 && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-xl border border-[var(--status-warn-fg)]/25 bg-[var(--status-warn-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-warn-fg)]"
+            >
+              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="font-mono-tabular">
+                Permintaan terlalu cepat (HTTP 429). Coba lagi dalam {rateLimitSec} detik.
+              </span>
+            </div>
+          )}
+
           {errorMsg && (
             <p
               role="alert"
@@ -488,6 +501,7 @@ export default function TempMailTool() {
               {errorMsg}
             </p>
           )}
+
           {statusMsg && (
             <p
               role="status"
@@ -505,12 +519,12 @@ export default function TempMailTool() {
             <p>
               Alamat ini bersifat sementara untuk registrasi ringan atau pengujian. Jangan gunakan untuk akun penting, perbankan, atau data sensitif. Layanan didukung oleh{' '}
               <a
-                href="https://mail.tm"
+                href="https://catchmail.io"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-0.5 font-semibold text-[var(--accent)] underline underline-offset-2"
               >
-                mail.tm
+                catchmail.io
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
               .
@@ -535,12 +549,16 @@ export default function TempMailTool() {
 
           <button
             type="button"
-            disabled={!session || isRefreshing}
+            disabled={!session || isRefreshing || rateLimitSec > 0}
             onClick={() => void handleRefreshInbox()}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45"
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-            {isRefreshing ? 'Menyegarkan...' : 'Refresh Manual'}
+            {rateLimitSec > 0
+              ? `Tunggu ${rateLimitSec}d`
+              : isRefreshing
+                ? 'Menyegarkan...'
+                : 'Refresh Manual'}
           </button>
         </div>
 
@@ -558,7 +576,7 @@ export default function TempMailTool() {
 
               <button
                 type="button"
-                disabled={deletingMsgId === selectedDetail.id}
+                disabled={deletingMsgId === selectedDetail.id || rateLimitSec > 0}
                 onClick={() => void handleDeleteMessage(selectedDetail.id)}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--status-err-fg)]/45 bg-[var(--bg-ground)] px-3.5 text-xs font-semibold text-[var(--status-err-fg)] hover:bg-[var(--status-err-bg)] disabled:opacity-45"
               >
@@ -676,7 +694,7 @@ export default function TempMailTool() {
                   Kotak masuk masih kosong
                 </p>
                 <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--text-secondary)]">
-                  Kirim email verifikasi atau uji ke alamat sementara di samping. Pesan masuk akan muncul otomatis setiap 10 detik.
+                  Kirim email verifikasi atau uji ke alamat @catchmail.io di samping. Kotak masuk diperiksa otomatis setiap 25 detik.
                 </p>
               </div>
             ) : (
@@ -719,7 +737,7 @@ export default function TempMailTool() {
 
                     <button
                       type="button"
-                      disabled={deletingMsgId === item.id}
+                      disabled={deletingMsgId === item.id || rateLimitSec > 0}
                       onClick={() => void handleDeleteMessage(item.id)}
                       aria-label={`Hapus pesan ${item.subject}`}
                       className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--status-err-fg)] disabled:opacity-45"

@@ -1,7 +1,39 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const VALID_CATCHMAIL_RE = /^[a-z0-9][a-z0-9._-]{0,62}@catchmail\.io$/;
+const VALID_MSG_ID_RE = /^[a-zA-Z0-9._=-]{1,160}$/;
+
+function rewriteTempMailProxyPath(rawPath: string): string {
+  const qIndex = rawPath.indexOf('?');
+  const params = new URLSearchParams(qIndex >= 0 ? rawPath.slice(qIndex + 1) : '');
+  const action = (params.get('action') ?? '').trim().toLowerCase();
+
+  if (action === 'mailbox') {
+    const address = (params.get('address') ?? '').trim().toLowerCase();
+    if (VALID_CATCHMAIL_RE.test(address)) {
+      return `/api/v1/mailbox?address=${encodeURIComponent(address)}`;
+    }
+  } else if (action === 'message' || action === 'delete') {
+    const id = (params.get('id') ?? '').trim();
+    const mailbox = (params.get('mailbox') ?? '').trim().toLowerCase();
+    if (VALID_MSG_ID_RE.test(id) && VALID_CATCHMAIL_RE.test(mailbox)) {
+      return `/api/v1/message/${encodeURIComponent(id)}?mailbox=${encodeURIComponent(mailbox)}`;
+    }
+  }
+
+  return '/api/v1/invalid-tempmail-request';
+}
+
+const tempMailProxy: Record<string, ProxyOptions> = {
+  '/api/tempmail': {
+    target: 'https://api.catchmail.io',
+    changeOrigin: true,
+    rewrite: rewriteTempMailProxyPath,
+  },
+};
 
 export default defineConfig({
   plugins: [
@@ -65,5 +97,9 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    proxy: tempMailProxy,
+  },
+  preview: {
+    proxy: tempMailProxy,
   },
 });
