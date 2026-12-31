@@ -149,21 +149,21 @@ universal-downloader/
 4. **Lengkapi Engine Tambahan:** Tambahkan `direct_service.py` (link file langsung) dan `gallery_service.py` (gambar/carousel).
 5. **Aktivasi PWA & Pengujian Mobile:** Uji *install* PWA dan fitur *Share Target* di Android Chrome, serta pastikan file sementara benar-benar terhapus setelah unduhan selesai.
 
-## 11. Modular App Shell & Katalog 26 Tools (SHOLIX)
+## 11. Modular App Shell & Katalog 30 Tools (SHOLIX)
 
-Frontend SHOLIX ("All your tools. One place.") dikembangkan menjadi Modular Multi-Tool Web App (PWA) bergaya Warm Paper Bento tanpa mengubah backend maupun alur core Downloader pada halaman default (`/`):
+Frontend SHOLIX ("All your tools. One place.") dikembangkan menjadi Modular Multi-Tool Web App (PWA) bergaya SHOLIX Bento tanpa mengubah backend maupun alur core Downloader pada halaman default (`/`):
 
 * **Navigasi Responsif (`AppSidebar` + `MobileBottomNav`), PWA Install & Favorit (`toolPrefsStore.ts`):**
   * Desktop (`>= 1024px`): Sidebar kiri collapsible dengan menu `Downloader`, `Semua Tools`, filter kategori (`Maker`, `PDF & File`, `Dev & Teks`, `Utilitas`, `Islami`), pintasan **Favorit** tersemat, pencarian cepat (`Ctrl+K`), dan tombol **Instal App** non-intrusif (`usePwaInstall.ts`).
   * Mobile (`< 1024px`): Bottom Navigation Bar (`Downloader`, `Tools`, `Pengaturan`) dengan jarak aman safe-area bawah, tombol **Instal** opsional di header, dan filter kategori horizontal di katalog Tools.
   * Kartu **Favorit** & **Terakhir Dipakai** (maksimal 4 terakhir) di atas katalog Tools, serta tombol **Pin/Favorit** (`aria-pressed`) di tiap kartu, disimpan di `localStorage`.
   * SPA Hash Routing: `#tools`, `#tools/<kategori>`, dan `#tool/<id>`, sementara hash `#https://...` tetap diprioritaskan `useShareTarget.ts` untuk membuka Downloader dan mengisi tautan otomatis.
-* **Lazy Registry (`frontend/src/tools/registry.ts`):** Setiap tool didaftarkan dengan metadata dan dimuat via `React.lazy(...)` agar bundle awal halaman Downloader tetap ringan (`pdf-lib` dan `pdfjs-dist` hanya dimuat saat membuka tool PDF terkait).
-* **Katalog 26 Tool Client-Side:**
-  * **Maker (5):** `QR Code Generator`, `Brat Text Generator`, `Photo Enhancer (Canvas HD)`, `Code Snippet Card`, `Watermark & Crop Rasio Foto` (rasio `1:1`/`4:5`/`9:16`/`16:9` + watermark teks).
-  * **PDF & File (5):** `Image Compressor & Converter`, `Images to PDF & Gabung PDF`, `PDF Split & Putar Halaman` (`pdf-lib`), `PDF ke Gambar` (`pdfjs-dist`), `Image Resizer Presisi` (pixel/persen, kunci rasio, preset IG/YouTube/Pas Foto).
-  * **Dev & Teks (7):** `JSON Formatter & Validator`, `Markdown Editor & Preview` (renderer AST React aman anti-XSS + ekspor `.md`), `Base64 & URL Encoder/Decoder`, `Word Counter & Case Converter`, `Password & SHA-256 Generator`, `Color Picker & WCAG Checker`, `Terbilang & Konverter Angka` (terbilang Rupiah hingga triliunan + biner/oktal/hex/Romawi).
-  * **Utilitas (5):** `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`, `Konverter Satuan & Kecepatan Data` (Data Digital, Mbps ke MB/s, Panjang, Berat, Suhu), `QR Code Scanner` (`BarcodeDetector` + `jsqr`, upload & kamera), `Split Bill / Patungan` (bagi rata / per item, pajak/service/ongkir/diskon + ekspor WhatsApp).
+* **Lazy Registry (`frontend/src/tools/registry.ts`):** Setiap tool didaftarkan dengan metadata dan dimuat via `React.lazy(...)` agar bundle awal halaman Downloader tetap ringan (`pdf-lib`, `pdfjs-dist`, dan `@imgly/background-removal` hanya dimuat saat dibutuhkan).
+* **Katalog 38 Tool Client-Side:**
+  * **Maker (7):** `QR Code Generator`, `Brat Text Generator`, `Photo Enhancer (Canvas HD)`, `Code Snippet Card`, `Watermark & Crop Rasio Foto` (rasio `1:1`/`4:5`/`9:16`/`16:9` + watermark teks), `Hapus Background Foto & Logo` (`@imgly/background-removal` lazy AI + mode instan Flood Fill & feathering), `Penghilang Objek (Magic Eraser)` (Web Worker Fast Marching + texture blending).
+  * **PDF & File (9):** `Image Compressor & Converter`, `Images to PDF & Gabung PDF`, `PDF Split & Putar Halaman` (`pdf-lib`), `PDF ke Gambar` (`pdfjs-dist`), `Image Resizer Presisi` (pixel/persen, kunci rasio, preset IG/YouTube/Pas Foto), `Tanda Tangan Digital & Tempel PDF` (kanvas + hapus kertas putih + stempel `pdf-lib`), `Kompres PDF Lokal` (`pdfjs-dist` + `pdf-lib`), `Invoice & Kwitansi Kilat PDF` (`pdf-lib`), `Video Lokal ke Audio` (`AudioContext` + encoder `.wav` + potong durasi).
+  * **Dev & Teks (8):** `JSON Formatter & Validator`, `Markdown Editor & Preview` (renderer AST React aman anti-XSS + ekspor `.md`), `Base64 & URL Encoder/Decoder`, `Word Counter & Case Converter`, `Password & SHA-256 Generator`, `Color Picker & WCAG Checker`, `Terbilang & Konverter Angka` (terbilang Rupiah hingga triliunan + biner/oktal/hex/Romawi), `Pembaca Teks Suara & Timer Baca` (`speechSynthesis` + estimasi durasi baca).
+  * **Utilitas (10):** `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`, `Konverter Satuan & Kecepatan Data` (Data Digital, Mbps ke MB/s, Panjang, Berat, Suhu), `QR Code Scanner` (`BarcodeDetector` + `jsqr`, upload & kamera), `Split Bill / Patungan` (bagi rata / per item, pajak/service/ongkir/diskon + ekspor WhatsApp), `Generator Link WhatsApp & QR` (`wa.me` + `qrcode`), `Pomodoro Focus & Stopwatch` (alarm Web Audio + pencatat lap), `Kalkulator Umur & Selisih Tanggal` (umur, hari kerja, H+N), `Email Sementara (Temp Mail)` (client-side `api.mail.tm` / fallback `api.mail.gw`, auto-refresh 10 detik, ekstraktor OTP, `iframe sandbox=""`), `Perekam & Transkrip Rapat` (`MediaRecorder` + `SpeechRecognition` auto-restart, pembicara 1-4, ekspor `.md`/`.txt`/audio).
   * **Islami (4):** `Kalkulator Zakat`, `Kalender & Konverter Hijriah` (`Intl` `islamic-umalqura`), `Tasbih Digital`, `Jadwal Sholat` (API Aladhan Kemenag RI `method=20` per kota Indonesia + countdown live + cache harian offline).
 
 ## 12. Sistem Desain 2027 (60-30-10 Warm Japandi + Bento + Subtle Liquid Glass)

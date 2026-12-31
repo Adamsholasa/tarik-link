@@ -1,6 +1,6 @@
-# Universal Link Downloader (Tarik-Link)
+# SHOLIX (All your tools. One place.)
 
-Web App Progresif (**PWA**) bergaya **Warm Paper Bento** yang menggabungkan pengunduh media/file publik berbasis *smart routing* backend dengan **20 utilitas client-side** yang berjalan 100% di browser tanpa membebani server.
+Web App Progresif (**PWA**) bergaya **60-30-10 Bento** yang menggabungkan pengunduh media/file publik berbasis *smart routing* backend dengan **38 utilitas client-side** yang berjalan 100% di browser tanpa membebani server.
 
 * **Demo Live:** [https://tarik-link.vercel.app/](https://tarik-link.vercel.app/)
 
@@ -22,17 +22,17 @@ Web App Progresif (**PWA**) bergaya **Warm Paper Bento** yang menggabungkan peng
 * **Keamanan Bawaan:** Validasi URL anti-SSRF, sanitasi nama file, CORS terkontrol (`ALLOWED_ORIGINS`), rate limiter per IP, opsional `X-API-Key` + `YTDLP_COOKIES_FILE`, serta auto-cleanup folder `/tmp/downloads/{job_id}/`.
 * **Integrasi Cepat:** `Paste & Unduh`, dukungan `#https://...` URL, `share_target` Android, serta riwayat lokal `localStorage`.
 
-### 2. Katalog 20 Tools Client-Side (Lazy-Loaded)
+### 2. Katalog 38 Tools Client-Side (Lazy-Loaded)
 
-Seluruh alat dipisah per *chunk* `React.lazy(...)` dengan fitur **Pin/Favorit**, **Terakhir Dipakai**, dan pencarian cepat `Ctrl+K`.
+Seluruh alat dipisah per *chunk* `React.lazy(...)` dengan fitur **Pin/Favorit**, **Terakhir Dipakai**, Accent Theme Picker, dan pencarian cepat `Ctrl+K`.
 
 | Kategori | Daftar Tool (100% di Browser) |
 | :--- | :--- |
-| **Maker (5)** | `QR Code Generator` (teks/URL/Wi-Fi, PNG/SVG), `Brat Text Generator`, `Photo Enhancer (Canvas HD)` (+ Before/After slider), `Code Snippet Card`, `Watermark & Crop Rasio Foto` |
-| **PDF & File (3)** | `Image Compressor & Converter` (WebP/JPEG/PNG), `Images to PDF & Gabung PDF`, `PDF Split & Putar Halaman` |
-| **Dev & Teks (6)** | `JSON Formatter & Validator`, `Markdown Editor & Preview` (AST anti-XSS + ekspor `.md`), `Base64 & URL Encoder/Decoder`, `Word Counter & Case Converter`, `Password & SHA-256 Generator`, `Color Picker & WCAG Checker` |
-| **Utilitas (3)** | `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`, `Konverter Satuan & Kecepatan Data` |
-| **Islami (3)** | `Kalkulator Zakat`, `Kalender & Konverter Hijriah`, `Tasbih Digital` |
+| **Maker (7)** | `QR Code Generator` (teks/URL/Wi-Fi, PNG/SVG), `Brat Text Generator`, `Photo Enhancer (Canvas HD)`, `Code Snippet Card`, `Watermark & Crop Rasio Foto`, `Hapus Background Foto & Logo` (AI & Mode Logo instan), `Penghilang Objek (Magic Eraser)` (Web Worker) |
+| **PDF & File (9)** | `Image Compressor & Converter` (WebP/JPEG/PNG), `Images to PDF & Gabung PDF`, `PDF Split & Putar Halaman`, `PDF ke Gambar` (`pdfjs-dist`), `Image Resizer Presisi`, `Tanda Tangan Digital & Tempel PDF` (kanvas & stempel `pdf-lib`), `Kompres PDF Lokal`, `Invoice & Kwitansi Kilat PDF`, `Video Lokal ke Audio` (`.wav` + potong durasi) |
+| **Dev & Teks (8)** | `JSON Formatter & Validator`, `Markdown Editor & Preview` (AST anti-XSS + ekspor `.md`), `Base64 & URL Encoder/Decoder`, `Word Counter & Case Converter`, `Password & SHA-256 Generator`, `Color Picker & WCAG Checker`, `Terbilang & Konverter Angka`, `Pembaca Teks Suara & Timer Baca` |
+| **Utilitas (10)** | `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`, `Konverter Satuan & Kecepatan Data`, `QR Code Scanner` (`jsqr` + kamera), `Split Bill / Patungan`, `Generator Link WhatsApp & QR`, `Pomodoro Focus & Stopwatch`, `Kalkulator Umur & Selisih Tanggal`, `Email Sementara (Temp Mail)` (`mail.tm` / `mail.gw`, OTP & sandbox HTML), `Perekam & Transkrip Rapat` (dual-layer + 4 pembicara) |
+| **Islami (4)** | `Kalkulator Zakat`, `Kalender & Konverter Hijriah`, `Tasbih Digital`, `Jadwal Sholat` (Kemenag RI + cache offline) |
 
 ---
 
