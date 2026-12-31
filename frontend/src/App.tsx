@@ -18,6 +18,12 @@ import { extractHashUrl, useShareTarget } from './hooks/useShareTarget';
 import { ToolsCatalog } from './tools/components/ToolsCatalog';
 import { ToolViewWrapper } from './tools/components/ToolViewWrapper';
 import { findToolById, TOOL_CATEGORIES, type ToolCategory } from './tools/registry';
+import {
+  getToolPreferences,
+  recordRecentTool,
+  togglePinnedTool,
+  type ToolPreferences,
+} from './tools/utils/toolPrefsStore';
 import { ApiError, checkHealth, inspectUrl } from './services/apiClient';
 import {
   addHistoryItem,
@@ -121,6 +127,7 @@ export default function App() {
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toolSearch, setToolSearch] = useState('');
+  const [toolPrefs, setToolPrefs] = useState<ToolPreferences>(() => getToolPreferences());
   const sidebarSearchRef = useRef<HTMLInputElement | null>(null);
   const catalogSearchRef = useRef<HTMLInputElement | null>(null);
 
@@ -371,6 +378,9 @@ export default function App() {
 
   const navigateTo = useCallback((nextRoute: ShellRoute) => {
     setRoute(nextRoute);
+    if (nextRoute.kind === 'tool') {
+      setToolPrefs(recordRecentTool(nextRoute.toolId));
+    }
     const targetHash = routeToHash(nextRoute);
     if (typeof window !== 'undefined') {
       if (!targetHash) {
@@ -384,9 +394,17 @@ export default function App() {
     }
   }, []);
 
+  const handleTogglePinTool = useCallback((toolId: string) => {
+    setToolPrefs(togglePinnedTool(toolId));
+  }, []);
+
   useEffect(() => {
     const syncFromLocation = () => {
-      setRoute(parseAppRouteFromHash(window.location.hash));
+      const next = parseAppRouteFromHash(window.location.hash);
+      setRoute(next);
+      if (next.kind === 'tool') {
+        setToolPrefs(recordRecentTool(next.toolId));
+      }
     };
     window.addEventListener('hashchange', syncFromLocation);
     window.addEventListener('popstate', syncFromLocation);
@@ -557,12 +575,14 @@ export default function App() {
         <AppSidebar
           route={route}
           activeToolCategory={activeTool?.category ?? null}
+          pinnedToolIds={toolPrefs.pinnedToolIds}
           collapsed={sidebarCollapsed}
           searchQuery={toolSearch}
           searchInputRef={sidebarSearchRef}
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
           onNavigateDownloader={() => navigateTo({ kind: 'downloader' })}
           onNavigateTools={(cat) => navigateTo({ kind: 'tools', category: cat })}
+          onOpenTool={(toolId) => navigateTo({ kind: 'tool', toolId })}
           onSearchChange={setToolSearch}
           onOpenSettings={() => setSettingsOpen(true)}
         />
@@ -700,10 +720,13 @@ export default function App() {
               <ToolsCatalog
                 selectedCategory={route.category}
                 searchQuery={toolSearch}
+                pinnedToolIds={toolPrefs.pinnedToolIds}
+                recentToolIds={toolPrefs.recentToolIds}
                 catalogSearchRef={catalogSearchRef}
                 onSelectCategory={(cat) => navigateTo({ kind: 'tools', category: cat })}
                 onSearchChange={setToolSearch}
                 onOpenTool={(toolId) => navigateTo({ kind: 'tool', toolId })}
+                onTogglePin={handleTogglePinTool}
               />
             ) : activeTool ? (
               <ToolViewWrapper
@@ -715,10 +738,13 @@ export default function App() {
               <ToolsCatalog
                 selectedCategory="all"
                 searchQuery={toolSearch}
+                pinnedToolIds={toolPrefs.pinnedToolIds}
+                recentToolIds={toolPrefs.recentToolIds}
                 catalogSearchRef={catalogSearchRef}
                 onSelectCategory={(cat) => navigateTo({ kind: 'tools', category: cat })}
                 onSearchChange={setToolSearch}
                 onOpenTool={(toolId) => navigateTo({ kind: 'tool', toolId })}
+                onTogglePin={handleTogglePinTool}
               />
             )}
           </main>

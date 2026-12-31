@@ -1,9 +1,15 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import {
+  Binary,
   Braces,
   Calculator,
+  Calendar,
+  CaseSensitive,
   CircleDot,
+  Code2,
   Coins,
+  FileStack,
+  ImageDown,
   KeyRound,
   Palette,
   QrCode,
@@ -13,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export type ToolCategory = 'maker' | 'dev' | 'utility' | 'islamic';
+export type ToolCategory = 'maker' | 'pdf' | 'dev' | 'utility' | 'islamic';
 
 export interface CategoryMeta {
   id: ToolCategory;
@@ -25,12 +31,17 @@ export const TOOL_CATEGORIES: ReadonlyArray<CategoryMeta> = [
   {
     id: 'maker',
     label: 'Maker',
-    description: 'Buat QR Code, gambar teks brat, dan tingkatkan kejernihan foto.',
+    description: 'Buat QR Code, teks brat, kartu cuplikan kode, dan tingkatkan kejernihan foto.',
+  },
+  {
+    id: 'pdf',
+    label: 'PDF & File',
+    description: 'Kompres atau konversi gambar serta susun dan gabungkan dokumen PDF di browser.',
   },
   {
     id: 'dev',
     label: 'Dev & Teks',
-    description: 'Format JSON, buat password & SHA-256, serta cek rasio kontras warna.',
+    description: 'Format JSON, Base64/URL, penghitung kata, password SHA-256, dan cek kontras.',
   },
   {
     id: 'utility',
@@ -40,7 +51,7 @@ export const TOOL_CATEGORIES: ReadonlyArray<CategoryMeta> = [
   {
     id: 'islamic',
     label: 'Islami',
-    description: 'Kalkulator zakat penghasilan/maal dan penghitung tasbih digital.',
+    description: 'Kalkulator zakat, konverter tanggal Hijriah, dan penghitung tasbih digital.',
   },
 ];
 
@@ -87,6 +98,33 @@ export const TOOL_REGISTRY: ReadonlyArray<ToolDefinition> = [
     component: lazy(() => import('./components/PhotoEnhancerTool')),
   },
   {
+    id: 'code-snippet',
+    name: 'Code Snippet Card',
+    category: 'maker',
+    description: 'Ubah potongan kode menjadi kartu gambar HD ber-syntax highlight siap bagikan sebagai PNG.',
+    keywords: ['code', 'snippet', 'carbon', 'kode', 'syntax', 'png', 'gambar'],
+    icon: Code2,
+    component: lazy(() => import('./components/CodeSnippetTool')),
+  },
+  {
+    id: 'image-compressor',
+    name: 'Image Compressor & Converter',
+    category: 'pdf',
+    description: 'Kompres batch gambar lokal, ubah format ke WebP/JPEG/PNG, dan pantau penghematan ukuran.',
+    keywords: ['kompres', 'compress', 'gambar', 'webp', 'jpeg', 'png', 'resize', 'foto'],
+    icon: ImageDown,
+    component: lazy(() => import('./components/ImageCompressorTool')),
+  },
+  {
+    id: 'pdf-suite',
+    name: 'Images to PDF & Gabung PDF',
+    category: 'pdf',
+    description: 'Susun gambar JPG/PNG menjadi PDF atau gabungkan banyak file PDF langsung di browser.',
+    keywords: ['pdf', 'merge', 'gabung', 'gambar ke pdf', 'a4', 'dokumen', 'file'],
+    icon: FileStack,
+    component: lazy(() => import('./components/PdfSuiteTool')),
+  },
+  {
     id: 'json-formatter',
     name: 'JSON Formatter & Validator',
     category: 'dev',
@@ -94,6 +132,24 @@ export const TOOL_REGISTRY: ReadonlyArray<ToolDefinition> = [
     keywords: ['json', 'format', 'minify', 'validator', 'parser', 'kode', 'dev'],
     icon: Braces,
     component: lazy(() => import('./components/JsonFormatterTool')),
+  },
+  {
+    id: 'base64-url',
+    name: 'Base64 & URL Encoder/Decoder',
+    category: 'dev',
+    description: 'Encode dan decode Base64 UTF-8, URL encoding, serta konversi file lokal ke Data URI.',
+    keywords: ['base64', 'url', 'encode', 'decode', 'data uri', 'utf8', 'teks'],
+    icon: Binary,
+    component: lazy(() => import('./components/Base64UrlTool')),
+  },
+  {
+    id: 'word-case',
+    name: 'Word Counter & Case Converter',
+    category: 'dev',
+    description: 'Hitung kata, karakter, kalimat, waktu baca, dan ubah format huruf ke camelCase atau slug.',
+    keywords: ['word', 'counter', 'kata', 'karakter', 'case', 'slug', 'camel', 'snake'],
+    icon: CaseSensitive,
+    component: lazy(() => import('./components/WordCaseTool')),
   },
   {
     id: 'password-sha256',
@@ -139,6 +195,15 @@ export const TOOL_REGISTRY: ReadonlyArray<ToolDefinition> = [
     keywords: ['zakat', 'maal', 'penghasilan', 'nisab', 'emas', 'islami'],
     icon: Coins,
     component: lazy(() => import('./components/ZakatCalculatorTool')),
+  },
+  {
+    id: 'hijri-calendar',
+    name: 'Kalender & Konverter Hijriah',
+    category: 'islamic',
+    description: 'Lihat tanggal Hijriah hari ini dan konversi tanggal Masehi ke Hijriah langsung di browser.',
+    keywords: ['hijriah', 'kalender', 'islam', 'konverter', 'masehi', 'ramadhan'],
+    icon: Calendar,
+    component: lazy(() => import('./components/HijriCalendarTool')),
   },
   {
     id: 'digital-tasbih',

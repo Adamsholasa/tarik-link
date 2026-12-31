@@ -1,19 +1,21 @@
 import type { RefObject } from 'react';
 import {
+  Calculator,
   ChevronLeft,
   ChevronRight,
   Coins,
   Download,
+  FileStack,
   LayoutGrid,
   Palette,
   Search,
   Settings,
   SlidersHorizontal,
-  Calculator,
+  Star,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-import { TOOL_CATEGORIES, type ToolCategory } from '../tools/registry';
+import { findToolById, TOOL_CATEGORIES, type ToolCategory } from '../tools/registry';
 
 export type ShellRoute =
   | { kind: 'downloader' }
@@ -23,18 +25,21 @@ export type ShellRoute =
 interface AppSidebarProps {
   route: ShellRoute;
   activeToolCategory: ToolCategory | null;
+  pinnedToolIds: string[];
   collapsed: boolean;
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
   onToggleCollapse: () => void;
   onNavigateDownloader: () => void;
   onNavigateTools: (category: 'all' | ToolCategory) => void;
+  onOpenTool: (toolId: string) => void;
   onSearchChange: (value: string) => void;
   onOpenSettings: () => void;
 }
 
 const CATEGORY_ICONS: Record<ToolCategory, LucideIcon> = {
   maker: SlidersHorizontal,
+  pdf: FileStack,
   dev: Palette,
   utility: Calculator,
   islamic: Coins,
@@ -43,17 +48,22 @@ const CATEGORY_ICONS: Record<ToolCategory, LucideIcon> = {
 export function AppSidebar({
   route,
   activeToolCategory,
+  pinnedToolIds,
   collapsed,
   searchQuery,
   searchInputRef,
   onToggleCollapse,
   onNavigateDownloader,
   onNavigateTools,
+  onOpenTool,
   onSearchChange,
   onOpenSettings,
 }: AppSidebarProps) {
   const isDownloader = route.kind === 'downloader';
   const isAllTools = route.kind === 'tools' && route.category === 'all';
+  const pinnedTools = pinnedToolIds
+    .map((id) => findToolById(id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   return (
     <aside
@@ -215,6 +225,42 @@ export function AppSidebar({
             );
           })}
         </ul>
+
+        {pinnedTools.length > 0 && (
+          <>
+            {!collapsed && (
+              <p className="mb-1.5 mt-5 flex items-center gap-1.5 px-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <Star className="h-3 w-3 text-[var(--accent)]" aria-hidden="true" />
+                <span>Favorit</span>
+              </p>
+            )}
+            <ul className={`space-y-1 ${collapsed ? 'mt-4 border-t border-[var(--border-soft)] pt-3' : ''}`}>
+              {pinnedTools.map((tool) => {
+                const ToolIcon = tool.icon;
+                const activeTool = route.kind === 'tool' && route.toolId === tool.id;
+                return (
+                  <li key={tool.id}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenTool(tool.id)}
+                      aria-current={activeTool ? 'page' : undefined}
+                      aria-label={tool.name}
+                      title={tool.name}
+                      className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition-colors ${
+                        activeTool
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                          : 'border-transparent text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                      } ${collapsed ? 'justify-center px-0' : ''}`}
+                    >
+                      <ToolIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!collapsed && <span className="truncate">{tool.name}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
       </nav>
 
       <div className="shrink-0 border-t border-[var(--border-soft)] p-3">
