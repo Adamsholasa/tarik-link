@@ -79,7 +79,7 @@ export function CommandPalette({
     const coreActions: PaletteAction[] = [
       {
         id: 'go-downloader',
-        label: 'Buka Universal Link Downloader',
+        label: 'Buka SHOLIX Downloader',
         subtitle: 'Kembali ke halaman unduh media & file utama',
         group: 'Navigasi Cepat',
         icon: Download,
@@ -207,7 +207,7 @@ export function CommandPalette({
               onClose();
             }
           }}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-[12dvh]"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-[12dvh] backdrop-blur-sm"
         >
           <motion.div
             key="cmd-dialog"
@@ -215,9 +215,8 @@ export function CommandPalette({
             aria-modal="true"
             aria-label="Palet Perintah Cepat"
             onKeyDown={handleKeyDown}
-            initial={{ opacity: 0, y: -12, scale: 0.97 }}
+            initial={{ y: -12, scale: 0.97 }}
             animate={{
-              opacity: 1,
               y: 0,
               scale: 1,
               transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },

@@ -67,7 +67,7 @@ const CASE_ACTIONS: ReadonlyArray<{ kind: CaseKind; label: string }> = [
 
 export default function WordCaseTool() {
   const [text, setText] = useState(
-    'Universal Link Downloader memudahkan analisis dan konversi teks cepat di browser.',
+    'SHOLIX memudahkan analisis, unduh media, dan konversi teks cepat di browser.',
   );
   const [copied, setCopied] = useState(false);
 

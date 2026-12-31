@@ -249,7 +249,7 @@ export function SettingsModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
           exit={{ opacity: 0, transition: { duration: 0.15, ease: 'easeIn' } }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               onClose();
@@ -271,9 +271,8 @@ export function SettingsModal({
                 onClose();
               }
             }}
-            initial={{ opacity: 0, y: 40, scale: 0.97 }}
+            initial={{ y: 40, scale: 0.98 }}
             animate={{
-              opacity: 1,
               y: 0,
               scale: 1,
               transition: { type: 'spring', stiffness: 400, damping: 27, mass: 0.85 },
@@ -412,7 +411,7 @@ export function SettingsModal({
                     id="settings-default-mode"
                     value={defaultMode}
                     onChange={(e) => setDefaultMode(e.target.value as MediaMode)}
-                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
                   >
                     {MODE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -433,7 +432,7 @@ export function SettingsModal({
                     id="settings-default-quality"
                     value={defaultQuality}
                     onChange={(e) => setDefaultQuality(e.target.value as DefaultQuality)}
-                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
                   >
                     {QUALITY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -454,7 +453,7 @@ export function SettingsModal({
                     id="settings-audio-format"
                     value={audioFormat}
                     onChange={(e) => setAudioFormat(e.target.value as AudioFormat)}
-                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
                   >
                     {AUDIO_FORMAT_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -476,7 +475,7 @@ export function SettingsModal({
                     value={audioBitrate}
                     disabled={bitrateInactive}
                     onChange={(e) => setAudioBitrate(e.target.value as AudioBitrate)}
-                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] disabled:opacity-55"
+                    className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] pl-3.5 pr-10 text-sm text-[var(--text-primary)] disabled:opacity-55"
                   >
                     {AUDIO_BITRATE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -498,7 +497,7 @@ export function SettingsModal({
                   id="settings-filename-style"
                   value={filenameStyle}
                   onChange={(e) => setFilenameStyle(e.target.value as FilenameStyle)}
-                  className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                  className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
                 >
                   {FILENAME_STYLE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>

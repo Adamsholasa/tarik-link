@@ -320,7 +320,7 @@ export default function CodeSnippetTool() {
               id="snippet-padding"
               value={padding}
               onChange={(e) => setPadding(Number(e.target.value) as 24 | 40 | 56)}
-              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
             >
               <option value={24}>Ringkas (24 px)</option>
               <option value={40}>Standar (40 px)</option>

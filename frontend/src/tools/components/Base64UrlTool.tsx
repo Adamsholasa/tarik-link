@@ -217,7 +217,7 @@ export default function Base64UrlTool() {
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
                 <label
                   htmlFor="b64-text-output"
                   className="text-sm font-semibold text-[var(--text-primary)]"

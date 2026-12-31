@@ -281,7 +281,7 @@ export default function BmiSavingsTool() {
                 id="sav-frequency"
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as DepositFreq)}
-                className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+                className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
               >
                 <option value="daily">Setiap Hari</option>
                 <option value="weekly">Setiap Minggu</option>

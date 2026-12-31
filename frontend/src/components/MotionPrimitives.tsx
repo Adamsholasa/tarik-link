@@ -36,11 +36,7 @@ export function SpotlightCard({
       className={`spotlight-card cq-card relative rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] ${className}`}
       {...ariaProps}
     >
-      <span
-        aria-hidden="true"
-        className="spotlight-border pointer-events-none absolute -inset-px rounded-2xl p-[1px]"
-      />
-      <div className="relative z-[1]">{children}</div>
+      {children}
     </Tag>
   );
 }

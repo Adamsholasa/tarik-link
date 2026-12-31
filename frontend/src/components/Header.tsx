@@ -4,6 +4,7 @@ import { Search, Smartphone } from 'lucide-react';
 
 import type { HealthResponse, ThemePreference } from '../types/api';
 import { MoonIcon, SettingsIcon, SunIcon } from './Icons';
+import { SholixLogo } from './SholixLogo';
 
 export type BackendConnectionState =
   | { status: 'unconfigured' }
@@ -28,8 +29,8 @@ interface HeaderProps {
 export function Header({
   connection,
   theme,
-  heading = 'Universal Link Downloader',
-  subheading = 'Analisis tautan dan unduh media publik dari satu layar',
+  heading = 'Downloader',
+  subheading = 'All your tools. One place.',
   scrolled = false,
   canInstallPwa = false,
   onInstallPwa,
@@ -66,22 +67,37 @@ export function Header({
     >
       <div
         className={`mx-auto flex w-full max-w-5xl items-center justify-between gap-2.5 px-4 transition-[padding] duration-200 sm:px-6 ${
-          scrolled ? 'py-2' : 'py-3'
+          scrolled ? 'py-2.5' : 'py-3.5'
         }`}
       >
-        <div className="min-w-0">
-          <h1
-            className={`type-title truncate font-bold tracking-tight text-[var(--text-primary)] transition-transform duration-200 ${
-              scrolled ? 'origin-left scale-[0.96]' : 'scale-100'
-            }`}
-          >
-            {heading}
-          </h1>
-          {!scrolled && (
-            <p className="hidden text-xs text-[var(--text-secondary)] sm:block">
+        <div className="flex min-w-0 items-center gap-2.5 py-0.5">
+          <span className="inline-flex shrink-0 sm:hidden">
+            <SholixLogo variant="symbol" size="md" />
+          </span>
+          <span className="hidden shrink-0 sm:inline-flex">
+            <SholixLogo variant="horizontal" size="sm" />
+          </span>
+          <span
+            aria-hidden="true"
+            className="hidden h-4 w-px shrink-0 bg-[var(--border-default)] md:block"
+          />
+          <div className="min-w-0">
+            <h1
+              className={`truncate text-sm font-bold tracking-tight text-[var(--text-primary)] transition-transform duration-200 sm:text-base ${
+                scrolled ? 'origin-left scale-[0.97]' : 'scale-100'
+              }`}
+            >
+              <span className="hidden md:inline">{heading}</span>
+              <span className="sr-only md:hidden">SHOLIX {heading}</span>
+            </h1>
+            <p
+              className={`hidden truncate text-xs text-[var(--text-secondary)] transition-opacity duration-200 md:block ${
+                scrolled ? 'opacity-85' : 'opacity-100'
+              }`}
+            >
               {subheading}
             </p>
-          )}
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -163,7 +179,7 @@ export function Header({
             onClick={onOpenSettings}
             aria-label="Buka Pengaturan"
             title="Pengaturan"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-subtle)]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-subtle)] lg:hidden"
           >
             <SettingsIcon className="h-5 w-5" />
             <span className="hidden sm:inline">Pengaturan</span>

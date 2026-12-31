@@ -245,7 +245,7 @@ export function UrlInputCard({
           <div
             role="tablist"
             aria-labelledby="mode-tablist-label"
-            className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-1 sm:grid-cols-4"
+            className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-1.5 sm:grid-cols-4"
           >
             {QUICK_TABS.map((tab) => {
               const selected = activeTab === tab.id;

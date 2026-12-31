@@ -85,32 +85,34 @@ export default function DigitalTasbihTool() {
     state.target > 0 ? Math.min(100, Math.round((state.count / state.target) * 100)) : 0;
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-      <SpotlightCard className="flex flex-col items-center space-y-5 p-5 sm:p-6 lg:col-span-7">
-        <p className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] px-4 py-1.5 text-sm font-bold text-[var(--text-primary)]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
+      <SpotlightCard className="flex flex-col items-center justify-between gap-5 p-6 lg:col-span-7">
+        <p className="mx-auto w-fit rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] px-4 py-1.5 text-sm font-bold text-[var(--text-primary)]">
           {state.phrase}
         </p>
 
-        <div className="text-center">
-          <p
-            aria-live="polite"
-            className="font-mono-tabular text-5xl font-bold tracking-tight text-[var(--text-primary)] sm:text-6xl"
-          >
-            {state.count}
-          </p>
-          <p className="font-mono-tabular mt-1 text-sm text-[var(--text-secondary)]">
-            {state.target > 0 ? `Target ${state.target} (${progressPct}%)` : 'Mode bebas tanpa batas'}
-          </p>
-        </div>
-
-        {state.target > 0 && (
-          <div className="h-2.5 w-full max-w-sm overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-            <div
-              style={{ width: `${progressPct}%` }}
-              className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-150"
-            />
+        <div className="flex w-full max-w-sm flex-col items-center gap-3">
+          <div className="text-center">
+            <p
+              aria-live="polite"
+              className="font-mono-tabular text-5xl font-bold tracking-tight text-[var(--text-primary)] sm:text-6xl"
+            >
+              {state.count}
+            </p>
+            <p className="font-mono-tabular mt-1.5 text-sm text-[var(--text-secondary)]">
+              {state.target > 0 ? `Target ${state.target} (${progressPct}%)` : 'Mode bebas tanpa batas'}
+            </p>
           </div>
-        )}
+
+          {state.target > 0 && (
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+              <div
+                style={{ width: `${progressPct}%` }}
+                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-150"
+              />
+            </div>
+          )}
+        </div>
 
         <motion.button
           whileTap={{ scale: 0.96 }}
@@ -118,20 +120,20 @@ export default function DigitalTasbihTool() {
           type="button"
           onClick={handleTap}
           aria-label={`Tambah hitungan dzikir ${state.phrase}, hitungan saat ini ${state.count}`}
-          className="flex min-h-[120px] w-full max-w-sm select-none flex-col items-center justify-center rounded-2xl bg-[var(--accent)] px-6 py-5 text-[var(--accent-ink)] shadow-md hover:bg-[var(--accent-hover)]"
+          className="flex min-h-[120px] w-full max-w-sm select-none flex-col items-center justify-center rounded-2xl bg-[var(--accent)] px-6 py-5 text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
         >
           <span className="text-lg font-bold">Ketuk untuk Menghitung</span>
           <span className="mt-1 text-xs opacity-90">Progres tersimpan otomatis di perangkat</span>
         </motion.button>
 
         <div className="grid w-full max-w-sm grid-cols-2 gap-3 text-center">
-          <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3">
+          <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">
             <p className="text-xs font-semibold text-[var(--text-secondary)]">Putaran Selesai</p>
             <p className="font-mono-tabular mt-1 text-xl font-bold text-[var(--text-primary)]">
               {state.cycles}
             </p>
           </div>
-          <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3">
+          <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] p-3.5">
             <p className="text-xs font-semibold text-[var(--text-secondary)]">Total Dzikir</p>
             <p className="font-mono-tabular mt-1 text-xl font-bold text-[var(--text-primary)]">
               {state.totalCount}
@@ -140,100 +142,104 @@ export default function DigitalTasbihTool() {
         </div>
       </SpotlightCard>
 
-      <SpotlightCard className="space-y-4 p-4 sm:p-5 lg:col-span-5">
-        <div>
-          <span className="mb-2 block text-sm font-semibold text-[var(--text-primary)]">
-            Bacaan Dzikir
-          </span>
-          <div className="grid grid-cols-2 gap-2">
-            {PHRASES.map((phrase) => {
-              const active = state.phrase === phrase;
-              return (
-                <button
-                  key={phrase}
-                  type="button"
-                  onClick={() => setState((prev) => ({ ...prev, phrase }))}
-                  className={`min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                      : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
-                  }`}
-                >
-                  {phrase}
-                </button>
-              );
-            })}
+      <SpotlightCard className="flex flex-col justify-between gap-5 p-6 lg:col-span-5">
+        <div className="space-y-5">
+          <div>
+            <span className="mb-2.5 block text-sm font-semibold text-[var(--text-primary)]">
+              Bacaan Dzikir
+            </span>
+            <div className="grid grid-cols-2 gap-2.5">
+              {PHRASES.map((phrase) => {
+                const active = state.phrase === phrase;
+                return (
+                  <button
+                    key={phrase}
+                    type="button"
+                    onClick={() => setState((prev) => ({ ...prev, phrase }))}
+                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                        : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    {phrase}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <span className="mb-2.5 block text-sm font-semibold text-[var(--text-primary)]">
+              Target Hitungan
+            </span>
+            <div className="grid grid-cols-4 gap-2.5">
+              {TARGET_PRESETS.map((target) => {
+                const active = state.target === target;
+                return (
+                  <button
+                    key={target}
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        target,
+                        count: target > 0 && prev.count >= target ? 0 : prev.count,
+                      }))
+                    }
+                    className={`min-h-[44px] rounded-xl border px-2 text-xs font-bold transition-colors ${
+                      active
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                        : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    {target === 0 ? 'Bebas' : target}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div>
-          <span className="mb-2 block text-sm font-semibold text-[var(--text-primary)]">
-            Target Hitungan
-          </span>
-          <div className="grid grid-cols-4 gap-2">
-            {TARGET_PRESETS.map((target) => {
-              const active = state.target === target;
-              return (
-                <button
-                  key={target}
-                  type="button"
-                  onClick={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      target,
-                      count: target > 0 && prev.count >= target ? 0 : prev.count,
-                    }))
-                  }
-                  className={`min-h-[44px] rounded-xl border px-2 text-xs font-bold transition-colors ${
-                    active
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                      : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
-                  }`}
-                >
-                  {target === 0 ? 'Bebas' : target}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={state.vibrate}
-          onClick={() => setState((prev) => ({ ...prev, vibrate: !prev.vibrate }))}
-          className={`min-h-[44px] w-full rounded-xl border px-3.5 text-sm font-semibold transition-colors ${
-            state.vibrate
-              ? 'border-[var(--accent)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
-              : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-secondary)]'
-          }`}
-        >
-          Getar Haptic saat Ketuk: {state.vibrate ? 'Aktif' : 'Nonaktif'}
-        </button>
-
-        <div className="flex gap-2">
+        <div className="mt-4 flex flex-col gap-3">
           <button
             type="button"
-            onClick={handleReset}
-            className={`inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors ${
-              confirmReset
-                ? 'border-[var(--status-err-fg)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'
-                : 'border-[var(--border-default)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+            role="switch"
+            aria-checked={state.vibrate}
+            onClick={() => setState((prev) => ({ ...prev, vibrate: !prev.vibrate }))}
+            className={`min-h-[46px] w-full rounded-xl border px-4 text-sm font-semibold transition-colors ${
+              state.vibrate
+                ? 'border-[var(--accent)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                : 'border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-secondary)]'
             }`}
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            <span>{confirmReset ? 'Ketuk Lagi untuk Reset Semua' : 'Reset Hitungan'}</span>
+            Getar Haptic saat Ketuk: {state.vibrate ? 'Aktif' : 'Nonaktif'}
           </button>
 
-          {confirmReset && (
+          <div className="flex gap-3">
             <button
               type="button"
-              onClick={() => setConfirmReset(false)}
-              className="min-h-[46px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3.5 text-sm font-semibold text-[var(--text-primary)]"
+              onClick={handleReset}
+              className={`inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors ${
+                confirmReset
+                  ? 'border-[var(--status-err-fg)] bg-[var(--status-err-bg)] text-[var(--status-err-fg)]'
+                  : 'border-[var(--border-default)] bg-[var(--bg-ground)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+              }`}
             >
-              Batal
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>{confirmReset ? 'Ketuk Lagi untuk Reset Semua' : 'Reset Hitungan'}</span>
             </button>
-          )}
+
+            {confirmReset && (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="min-h-[46px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-4 text-sm font-semibold text-[var(--text-primary)]"
+              >
+                Batal
+              </button>
+            )}
+          </div>
         </div>
       </SpotlightCard>
     </div>

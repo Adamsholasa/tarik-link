@@ -17,6 +17,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 
 import { findToolById, TOOL_CATEGORIES, type ToolCategory } from '../tools/registry';
+import { SholixLogo } from './SholixLogo';
 
 export type ShellRoute =
   | { kind: 'downloader' }
@@ -77,14 +78,20 @@ export function AppSidebar({
         collapsed ? 'w-[76px]' : 'w-64'
       }`}
     >
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-soft)] px-3.5">
-        {!collapsed && (
-          <div className="min-w-0">
-            <span className="block truncate text-sm font-bold tracking-tight text-[var(--text-primary)]">
-              Tarik-Link
-            </span>
+      <div
+        className={`shrink-0 border-b border-[var(--border-soft)] ${
+          collapsed
+            ? 'flex flex-col items-center gap-2 px-2 py-3'
+            : 'flex h-16 items-center justify-between gap-2 px-4'
+        }`}
+      >
+        {collapsed ? (
+          <SholixLogo variant="symbol" size="md" />
+        ) : (
+          <div className="min-w-0 space-y-0.5">
+            <SholixLogo variant="horizontal" size="sm" />
             <span className="block truncate text-[11px] font-medium text-[var(--text-secondary)]">
-              Downloader & Tools
+              All your tools. One place.
             </span>
           </div>
         )}
@@ -95,9 +102,7 @@ export function AppSidebar({
           aria-expanded={!collapsed}
           aria-label={collapsed ? 'Lebarkan sidebar navigasi' : 'Ciutkan sidebar navigasi'}
           title={collapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}
-          className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] ${
-            collapsed ? 'mx-auto' : ''
-          }`}
+          className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-soft)] bg-[var(--bg-ground)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
         >
           {collapsed ? (
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -107,7 +112,7 @@ export function AppSidebar({
         </button>
       </div>
 
-      <div className="p-3">
+      <div className="px-4 py-3">
         {collapsed ? (
           <button
             type="button"
@@ -153,7 +158,7 @@ export function AppSidebar({
         )}
       </div>
 
-      <nav aria-label="Navigasi desktop" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      <nav aria-label="Navigasi desktop" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {!collapsed && (
           <p className="mb-1.5 px-2.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Utama
@@ -170,7 +175,7 @@ export function AppSidebar({
               className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition-colors ${
                 isDownloader
                   ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                  : 'border-transparent text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                  : 'border-transparent bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
               } ${collapsed ? 'justify-center px-0' : ''}`}
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -268,7 +273,7 @@ export function AppSidebar({
         )}
       </nav>
 
-      <div className="shrink-0 space-y-2 border-t border-[var(--border-soft)] p-3">
+      <div className="shrink-0 space-y-2 border-t border-[var(--border-soft)] px-4 py-3">
         {canInstallPwa && (
           <button
             type="button"

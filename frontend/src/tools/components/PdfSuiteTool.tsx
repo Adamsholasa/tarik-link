@@ -293,7 +293,7 @@ export default function PdfSuiteTool() {
                 id="pdf-page-size"
                 value={pageMode}
                 onChange={(e) => setPageMode(e.target.value as PageMode)}
-                className="min-h-[48px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+                className="min-h-[48px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
               >
                 <option value="a4">Ukuran Halaman: A4 (Standar)</option>
                 <option value="fit">Ukuran Halaman: Ikuti Ukuran Gambar</option>

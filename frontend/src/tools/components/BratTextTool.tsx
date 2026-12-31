@@ -199,7 +199,7 @@ export default function BratTextTool() {
               id="brat-align"
               value={align}
               onChange={(e) => setAlign(e.target.value as AlignMode)}
-              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
             >
               <option value="center">Tengah (Center)</option>
               <option value="left">Rata Kiri</option>

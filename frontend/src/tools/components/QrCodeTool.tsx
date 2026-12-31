@@ -193,7 +193,7 @@ export default function QrCodeTool() {
                   id="qr-wifi-sec"
                   value={wifiSecurity}
                   onChange={(e) => setWifiSecurity(e.target.value as WifiSecurity)}
-                  className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+                  className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
                 >
                   <option value="WPA">WPA / WPA2 / WPA3</option>
                   <option value="WEP">WEP</option>
@@ -276,7 +276,7 @@ export default function QrCodeTool() {
               id="qr-size-select"
               value={exportSize}
               onChange={(e) => setExportSize(Number(e.target.value) as 256 | 512 | 1024)}
-              className="min-h-[48px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+              className="min-h-[48px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
             >
               <option value={256}>256 x 256 px</option>
               <option value={512}>512 x 512 px</option>

@@ -22,7 +22,7 @@ export default function PhotoWatermarkTool() {
   const [imageReady, setImageReady] = useState(false);
   const [fileName, setFileName] = useState('foto-watermark');
   const [cropRatio, setCropRatio] = useState<CropRatio>('original');
-  const [watermarkText, setWatermarkText] = useState('© tarik-link');
+  const [watermarkText, setWatermarkText] = useState('© SHOLIX');
   const [position, setPosition] = useState<WatermarkPos>('bottom-right');
   const [tone, setTone] = useState<WatermarkTone>('light');
   const [opacityPct, setOpacityPct] = useState(65);
@@ -202,7 +202,7 @@ export default function PhotoWatermarkTool() {
             id="wm-crop-ratio"
             value={cropRatio}
             onChange={(e) => setCropRatio(e.target.value as CropRatio)}
-            className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+            className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
           >
             {RATIO_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>
@@ -241,7 +241,7 @@ export default function PhotoWatermarkTool() {
               id="wm-position"
               value={position}
               onChange={(e) => setPosition(e.target.value as WatermarkPos)}
-              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
             >
               <option value="bottom-right">Pojok Kanan Bawah</option>
               <option value="center">Tengah Gambar</option>
@@ -260,7 +260,7 @@ export default function PhotoWatermarkTool() {
               id="wm-tone"
               value={tone}
               onChange={(e) => setTone(e.target.value as WatermarkTone)}
-              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
             >
               <option value="light">Putih Terang</option>
               <option value="dark">Hitam Gelap</option>

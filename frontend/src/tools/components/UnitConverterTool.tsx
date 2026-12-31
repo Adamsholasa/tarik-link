@@ -210,7 +210,7 @@ export default function UnitConverterTool() {
             id="unit-from-select"
             value={fromUnit}
             onChange={(e) => setFromUnit(e.target.value)}
-            className="min-h-[48px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+            className="min-h-[48px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
           >
             {activeGroup.units.map((u) => (
               <option key={u.id} value={u.id}>
@@ -243,7 +243,7 @@ export default function UnitConverterTool() {
             id="unit-to-select"
             value={toUnit}
             onChange={(e) => setToUnit(e.target.value)}
-            className="min-h-[48px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+            className="min-h-[48px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
           >
             {activeGroup.units.map((u) => (
               <option key={u.id} value={u.id}>

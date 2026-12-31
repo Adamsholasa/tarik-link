@@ -153,7 +153,11 @@ export function ToolsCatalog({
       </SpotlightCard>
 
       {showQuickHub && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div
+          className={`grid grid-cols-1 gap-4 ${
+            pinnedTools.length > 0 && recentTools.length > 0 ? 'md:grid-cols-2' : ''
+          }`}
+        >
           {pinnedTools.length > 0 && (
             <SpotlightCard className="p-4">
               <div className="mb-2.5 flex items-center gap-2">

@@ -153,7 +153,7 @@ export default function ColorWcagTool() {
               />
             </div>
 
-            <div className="space-y-1 text-xs text-[var(--text-secondary)]">
+            <div className="space-y-2 text-xs text-[var(--text-secondary)]">
               <button
                 type="button"
                 onClick={() => void handleCopy('fg-rgb', fgRgbText)}
@@ -213,7 +213,7 @@ export default function ColorWcagTool() {
               />
             </div>
 
-            <div className="space-y-1 text-xs text-[var(--text-secondary)]">
+            <div className="space-y-2 text-xs text-[var(--text-secondary)]">
               <button
                 type="button"
                 onClick={() => void handleCopy('bg-rgb', bgRgbText)}

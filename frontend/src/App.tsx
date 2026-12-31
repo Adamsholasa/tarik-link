@@ -489,13 +489,11 @@ export default function App() {
   useEffect(() => {
     if (route.kind === 'tool') {
       const found = findToolById(route.toolId);
-      document.title = found
-        ? `${found.name} | Universal Link Downloader`
-        : 'Katalog Tools | Universal Link Downloader';
+      document.title = found ? `${found.name} | SHOLIX` : 'Katalog Tools | SHOLIX';
     } else if (route.kind === 'tools') {
-      document.title = 'Katalog Tools | Universal Link Downloader';
+      document.title = 'Katalog Tools | SHOLIX';
     } else {
-      document.title = 'Universal Link Downloader';
+      document.title = 'SHOLIX - All your tools. One place.';
     }
   }, [route]);
 
@@ -617,12 +615,12 @@ export default function App() {
     (connection.status === 'unconfigured' || connection.status === 'offline');
 
   const headerHeading =
-    route.kind === 'downloader' ? 'Universal Link Downloader' : 'Tarik-Link · Tools';
+    route.kind === 'downloader' ? 'Downloader' : 'Tools Client-Side';
 
   const headerSubheading =
     route.kind === 'downloader'
-      ? 'Analisis tautan dan unduh media publik dari satu layar'
-      : 'Alat bantu cepat langsung di browser perangkat Anda';
+      ? 'All your tools. One place. · Analisis tautan media publik'
+      : 'All your tools. One place. · Langsung di browser Anda';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -840,7 +838,7 @@ export default function App() {
           </motion.main>
 
           <footer className="mb-[calc(88px+env(safe-area-inset-bottom))] border-t border-[var(--border-soft)] px-4 py-4 text-center text-xs text-[var(--text-secondary)] lg:mb-0">
-            Universal Link Downloader · Tautan media publik tanpa DRM & utilitas client-side.
+            SHOLIX · All your tools. One place. · Media publik & utilitas client-side.
           </footer>
         </div>
 

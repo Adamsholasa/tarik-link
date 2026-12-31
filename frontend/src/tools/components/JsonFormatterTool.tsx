@@ -5,7 +5,7 @@ import { SpotlightCard } from '../../components/MotionPrimitives';
 import { copyPlainText } from '../utils/browserHelpers';
 
 const SAMPLE_JSON = `{
-  "app": "tarik-link",
+  "app": "sholix",
   "mode": "client-side",
   "fitur": ["Downloader", "QR Code", "JSON Formatter"],
   "aktif": true
@@ -124,7 +124,7 @@ export default function JsonFormatterTool() {
             id="json-indent-select"
             value={indent}
             onChange={(e) => setIndent(Number(e.target.value) as 2 | 4)}
-            className="min-h-[44px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+            className="min-h-[44px] rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
           >
             <option value={2}>2 Spasi</option>
             <option value={4}>4 Spasi</option>
@@ -185,7 +185,7 @@ export default function JsonFormatterTool() {
         </div>
 
         <div>
-          <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
             <label
               htmlFor="json-formatted-output"
               className="text-sm font-semibold text-[var(--text-primary)]"

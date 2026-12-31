@@ -205,7 +205,7 @@ export default function ImageCompressorTool() {
               id="compressor-format"
               value={format}
               onChange={(e) => setFormat(e.target.value as OutputMime)}
-              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
             >
               <option value="image/webp">WebP (Paling Hemat)</option>
               <option value="image/jpeg">JPEG (.jpg)</option>
@@ -224,7 +224,7 @@ export default function ImageCompressorTool() {
               id="compressor-max-width"
               value={maxWidth}
               onChange={(e) => setMaxWidth(Number(e.target.value))}
-              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] px-3 text-sm text-[var(--text-primary)]"
+              className="min-h-[46px] w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-ground)] pl-3.5 pr-10 text-sm text-[var(--text-primary)]"
             >
               <option value={0}>Pertahankan Ukuran Asli</option>
               <option value={1920}>Maks 1920 px (Full HD)</option>

@@ -68,7 +68,7 @@ export default function PasswordShaTool() {
   );
   const [copiedPwd, setCopiedPwd] = useState(false);
 
-  const [hashInput, setHashInput] = useState('tarik-link');
+  const [hashInput, setHashInput] = useState('sholix');
   const [shaHex, setShaHex] = useState('');
   const [upperHex, setUpperHex] = useState(false);
   const [copiedHash, setCopiedHash] = useState(false);

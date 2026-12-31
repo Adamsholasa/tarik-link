@@ -4,7 +4,7 @@ import { Check, Copy, Download } from 'lucide-react';
 import { SpotlightCard } from '../../components/MotionPrimitives';
 import { copyPlainText, triggerBlobDownload } from '../utils/browserHelpers';
 
-const SAMPLE_MARKDOWN = `# Catatan Rilis Tarik-Link
+const SAMPLE_MARKDOWN = `# Catatan Rilis SHOLIX
 
 Aplikasi ini mendukung **Downloader** dan *20 Tools Client-Side* langsung di browser.
 
