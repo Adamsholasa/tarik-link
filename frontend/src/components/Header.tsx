@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { motion } from 'framer-motion';
+import { Smartphone } from 'lucide-react';
 
 import type { HealthResponse, ThemePreference } from '../types/api';
 import { MoonIcon, SettingsIcon, SunIcon } from './Icons';
@@ -15,6 +16,8 @@ interface HeaderProps {
   theme: ThemePreference;
   heading?: string;
   subheading?: string;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
   onToggleTheme: (event: MouseEvent<HTMLButtonElement>) => void;
   onOpenSettings: () => void;
   onRefreshHealth: () => void;
@@ -25,6 +28,8 @@ export function Header({
   theme,
   heading = 'Universal Link Downloader',
   subheading = 'Analisis tautan dan unduh media publik dari satu layar',
+  canInstallPwa = false,
+  onInstallPwa,
   onToggleTheme,
   onOpenSettings,
   onRefreshHealth,
@@ -90,6 +95,21 @@ export function Header({
               {statusLabel}
             </span>
           </motion.button>
+
+          {canInstallPwa && onInstallPwa && (
+            <motion.button
+              whileTap={{ scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+              type="button"
+              onClick={onInstallPwa}
+              aria-label="Instal Aplikasi ke Perangkat"
+              title="Instal App"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--accent)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--bg-subtle)] lg:hidden"
+            >
+              <Smartphone className="h-4 w-4" aria-hidden="true" />
+              <span>Instal</span>
+            </motion.button>
+          )}
 
           <motion.button
             whileTap={{ scale: 0.96 }}

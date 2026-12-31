@@ -11,6 +11,7 @@ import {
   Search,
   Settings,
   SlidersHorizontal,
+  Smartphone,
   Star,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -29,6 +30,8 @@ interface AppSidebarProps {
   collapsed: boolean;
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
+  canInstallPwa: boolean;
+  onInstallPwa: () => void;
   onToggleCollapse: () => void;
   onNavigateDownloader: () => void;
   onNavigateTools: (category: 'all' | ToolCategory) => void;
@@ -52,6 +55,8 @@ export function AppSidebar({
   collapsed,
   searchQuery,
   searchInputRef,
+  canInstallPwa,
+  onInstallPwa,
   onToggleCollapse,
   onNavigateDownloader,
   onNavigateTools,
@@ -263,7 +268,22 @@ export function AppSidebar({
         )}
       </nav>
 
-      <div className="shrink-0 border-t border-[var(--border-soft)] p-3">
+      <div className="shrink-0 space-y-2 border-t border-[var(--border-soft)] p-3">
+        {canInstallPwa && (
+          <button
+            type="button"
+            onClick={onInstallPwa}
+            aria-label="Instal Aplikasi ke Perangkat"
+            title="Instal App"
+            className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-[var(--accent)] bg-[var(--bg-subtle)] px-3 text-sm font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] ${
+              collapsed ? 'justify-center px-0' : ''
+            }`}
+          >
+            <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {!collapsed && <span className="truncate">Instal App</span>}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onOpenSettings}

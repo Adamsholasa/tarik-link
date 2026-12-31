@@ -1,19 +1,52 @@
-# Universal Link Downloader
+# Universal Link Downloader (Tarik-Link)
 
-Aplikasi web progresif (PWA) mobile-first untuk menganalisis metadata dan mengunduh media atau file publik dari satu tautan (video, audio MP3/M4A, galeri gambar, maupun direct file link) tanpa database server.
+Web App Progresif (**PWA**) bergaya **Warm Paper Bento** yang menggabungkan pengunduh media/file publik berbasis *smart routing* backend dengan **20 utilitas client-side** yang berjalan 100% di browser tanpa membebani server.
 
-## Struktur Proyek
+* **Demo Live:** [https://tarik-link.vercel.app/](https://tarik-link.vercel.app/)
 
-* [`backend/`](backend/) - FastAPI + Uvicorn + `yt-dlp` + `gallery-dl` + `FFmpeg` + `httpx` (termasuk [`backend/Dockerfile`](backend/Dockerfile))
-* [`frontend/`](frontend/) - React + TypeScript + Vite + Tailwind CSS + `vite-plugin-pwa` (mendukung *install* & `share_target` Android)
-* [`colab/`](colab/) - Runner Google Colab ([`run_backend_colab.ipynb`](colab/run_backend_colab.ipynb)) dengan `cloudflared`, `localhost.run`, dan `ngrok`
-* [`PRD.md`](PRD.md) · [`AGENTS.md`](AGENTS.md) · [`PROGRESS.md`](PROGRESS.md) · [`DEPLOY.md`](DEPLOY.md) - Spesifikasi, aturan pengembangan, log progres, dan panduan deploy 24/7
+---
 
-## 1. Menjalankan Secara Lokal
+## Arsitektur Produksi
+
+* **Frontend PWA ([`frontend/`](frontend/)):** React 19 + TypeScript + Tailwind CSS v4 + Framer Motion + `vite-plugin-pwa`, di-host di **Vercel** dengan dukungan install PWA (`beforeinstallprompt`), tema Terang & Gelap, dan `share_target` Android.
+* **Backend API ([`backend/`](backend/)):** FastAPI + Uvicorn + `yt-dlp` + `gallery-dl` + `FFmpeg` + `httpx` dalam container [`backend/Dockerfile`](backend/Dockerfile), siap jalan di **Railway**, **Hugging Face Spaces**, VPS, maupun runner sementara **Google Colab** ([`colab/`](colab/)).
+
+---
+
+## Fitur Utama
+
+### 1. Universal Link Downloader (Ala Cobalt)
+
+* **Smart Routing:** Deteksi otomatis engine `yt-dlp`, `gallery-dl` (carousel/slideshow + Picker grid & `.zip`), atau streaming langsung `httpx`.
+* **Kecepatan & Kebersihan File:** Jalur `redirect`-first untuk CDN publik bebas cookie/referer, fallback streaming proxy server (`Content-Disposition: attachment`) untuk CDN ketat (TikTok, YouTube, Instagram, Facebook, Bilibili), mode **Audio** (`best`, `mp3`, `m4a`, `opus`, `wav`) dan **Mute**, serta 4 gaya nama file (`pretty`, `classic`, `basic`, `nerdy`).
+* **Keamanan Bawaan:** Validasi URL anti-SSRF, sanitasi nama file, CORS terkontrol (`ALLOWED_ORIGINS`), rate limiter per IP, opsional `X-API-Key` + `YTDLP_COOKIES_FILE`, serta auto-cleanup folder `/tmp/downloads/{job_id}/`.
+* **Integrasi Cepat:** `Paste & Unduh`, dukungan `#https://...` URL, `share_target` Android, serta riwayat lokal `localStorage`.
+
+### 2. Katalog 20 Tools Client-Side (Lazy-Loaded)
+
+Seluruh alat dipisah per *chunk* `React.lazy(...)` dengan fitur **Pin/Favorit**, **Terakhir Dipakai**, dan pencarian cepat `Ctrl+K`.
+
+| Kategori | Daftar Tool (100% di Browser) |
+| :--- | :--- |
+| **Maker (5)** | `QR Code Generator` (teks/URL/Wi-Fi, PNG/SVG), `Brat Text Generator`, `Photo Enhancer (Canvas HD)` (+ Before/After slider), `Code Snippet Card`, `Watermark & Crop Rasio Foto` |
+| **PDF & File (3)** | `Image Compressor & Converter` (WebP/JPEG/PNG), `Images to PDF & Gabung PDF`, `PDF Split & Putar Halaman` |
+| **Dev & Teks (6)** | `JSON Formatter & Validator`, `Markdown Editor & Preview` (AST anti-XSS + ekspor `.md`), `Base64 & URL Encoder/Decoder`, `Word Counter & Case Converter`, `Password & SHA-256 Generator`, `Color Picker & WCAG Checker` |
+| **Utilitas (3)** | `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`, `Konverter Satuan & Kecepatan Data` |
+| **Islami (3)** | `Kalkulator Zakat`, `Kalender & Konverter Hijriah`, `Tasbih Digital` |
+
+---
+
+## Struktur & Dokumentasi
+
+* [`PRD.md`](PRD.md) · [`AGENTS.md`](AGENTS.md) · [`PROGRESS.md`](PROGRESS.md) · [`DEPLOY.md`](DEPLOY.md)
+
+---
+
+## Menjalankan Secara Lokal
 
 ### Backend (`backend/`)
 
-Pastikan Python 3.10+ dan `ffmpeg` sudah terpasang di sistem.
+Pastikan Python 3.10+ dan `ffmpeg` tersedia di sistem:
 
 ```bash
 cd backend
@@ -24,7 +57,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Cek kesehatan backend di `http://127.0.0.1:8000/api/health`.
+Cek status backend di `http://127.0.0.1:8000/api/health`.
 
 ### Frontend (`frontend/`)
 
@@ -34,32 +67,11 @@ npm install
 npm run dev
 ```
 
-Buka `http://localhost:5173`, lalu klik **Pengaturan** dan masukkan `http://127.0.0.1:8000` pada **Backend Base URL** (atau salin `frontend/.env.example` menjadi `frontend/.env.local` dan isi `VITE_API_BASE_URL=http://127.0.0.1:8000`).
+Buka `http://localhost:5173`, lalu atur `http://127.0.0.1:8000` pada **Pengaturan → Backend Base URL** (atau isi `VITE_API_BASE_URL` di `frontend/.env.local`).
 
-## 2. Deploy Backend Permanen 24/7 (Hugging Face Spaces) atau Colab
+---
 
-* **Gratis 24/7 untuk Publik (Rekomendasi):** Ikuti panduan lengkap di [`DEPLOY.md`](DEPLOY.md) untuk menjalankan `backend/` di **Hugging Face Spaces (Docker)** lalu menyambungkan `VITE_API_BASE_URL` di Vercel.
-* **Sementara / Pribadi (Google Colab):** Ikuti panduan langkah demi langkah di [`colab/README.md`](colab/README.md):
+## Deploy
 
-1. Jalankan sel-sel di [`colab/run_backend_colab.ipynb`](colab/run_backend_colab.ipynb) dari **Sel 1** sampai **Sel 5**.
-2. Salin URL publik tunnel yang tercetak (`trycloudflare.com` / `lhr.life` / `ngrok`).
-3. Buka menu **Pengaturan** di frontend PWA, tempel URL tersebut ke **Backend Base URL**, tekan **Tes Koneksi**, lalu simpan.
-
-## 3. Deploy Frontend ke Vercel / Cloudflare Pages
-
-Frontend berupa static PWA sehingga bisa di-host gratis dengan HTTPS otomatis (syarat *install* PWA & `share_target` Android):
-
-### Vercel
-
-1. Import repositori GitHub ini ke Vercel.
-2. Atur **Root Directory** ke `frontend`.
-3. **Build Command:** `npm run build` · **Output Directory:** `dist`.
-4. Tidak wajib mengisi environment variable (pengguna mengatur URL tunnel Colab langsung lewat **Pengaturan** di aplikasi).
-
-### Cloudflare Pages
-
-1. Hubungkan repositori ke Cloudflare Pages.
-2. Atur **Root directory (path)** ke `frontend`.
-3. **Build command:** `npm run build` · **Build output directory:** `dist`.
-
-> **Penting:** Setelah frontend online (mis. `https://nama-app.vercel.app`), pastikan origin domain tersebut ditambahkan ke env var `ALLOWED_ORIGINS` saat menjalankan backend Colab/VPS agar tidak diblokir CORS.
+* **Backend 24/7:** Jalankan container [`backend/Dockerfile`](backend/Dockerfile) di **Railway**, **Hugging Face Spaces** (lihat [`DEPLOY.md`](DEPLOY.md)), atau pakai runner pribadi [`colab/README.md`](colab/README.md).
+* **Frontend PWA (Vercel / Cloudflare Pages):** Set **Root Directory** ke `frontend`, Build Command `npm run build`, Output Directory `dist`, serta env var `VITE_API_BASE_URL` menuju URL backend produksi. Jangan lupa memasukkan origin domain frontend ke `ALLOWED_ORIGINS` backend.

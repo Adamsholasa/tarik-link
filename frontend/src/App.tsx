@@ -14,6 +14,7 @@ import { PreviewSkeleton } from './components/PreviewSkeleton';
 import { SettingsModal } from './components/SettingsModal';
 import { modeToQuickTab, UrlInputCard, type QuickTabId } from './components/UrlInputCard';
 import { useDownloadJob, type CompletedDownloadRecord } from './hooks/useDownloadJob';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { extractHashUrl, useShareTarget } from './hooks/useShareTarget';
 import { ToolsCatalog } from './tools/components/ToolsCatalog';
 import { ToolViewWrapper } from './tools/components/ToolViewWrapper';
@@ -128,6 +129,7 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toolSearch, setToolSearch] = useState('');
   const [toolPrefs, setToolPrefs] = useState<ToolPreferences>(() => getToolPreferences());
+  const { canInstall, promptInstall } = usePwaInstall();
   const sidebarSearchRef = useRef<HTMLInputElement | null>(null);
   const catalogSearchRef = useRef<HTMLInputElement | null>(null);
 
@@ -579,6 +581,8 @@ export default function App() {
           collapsed={sidebarCollapsed}
           searchQuery={toolSearch}
           searchInputRef={sidebarSearchRef}
+          canInstallPwa={canInstall}
+          onInstallPwa={() => void promptInstall()}
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
           onNavigateDownloader={() => navigateTo({ kind: 'downloader' })}
           onNavigateTools={(cat) => navigateTo({ kind: 'tools', category: cat })}
@@ -593,6 +597,8 @@ export default function App() {
             theme={settings.theme}
             heading={headerHeading}
             subheading={headerSubheading}
+            canInstallPwa={canInstall}
+            onInstallPwa={() => void promptInstall()}
             onToggleTheme={handleToggleTheme}
             onOpenSettings={() => setSettingsOpen(true)}
             onRefreshHealth={() => void refreshHealth(settings)}

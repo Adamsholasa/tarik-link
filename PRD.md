@@ -149,19 +149,19 @@ universal-downloader/
 4. **Lengkapi Engine Tambahan:** Tambahkan `direct_service.py` (link file langsung) dan `gallery_service.py` (gambar/carousel).
 5. **Aktivasi PWA & Pengujian Mobile:** Uji *install* PWA dan fitur *Share Target* di Android Chrome, serta pastikan file sementara benar-benar terhapus setelah unduhan selesai.
 
-## 11. Modular App Shell & Katalog Tools (Client-Side)
+## 11. Modular App Shell & Katalog 20 Tools (Client-Side)
 
 Frontend dikembangkan menjadi Modular Multi-Tool Web App (PWA) bergaya Warm Paper Bento tanpa mengubah backend maupun alur core Downloader pada halaman default (`/`):
 
-* **Navigasi Responsif (`AppSidebar` + `MobileBottomNav`) & Favorit (`toolPrefsStore.ts`):**
-  * Desktop (`>= 1024px`): Sidebar kiri collapsible dengan menu `Downloader`, `Semua Tools`, filter kategori (`Maker`, `PDF & File`, `Dev & Teks`, `Utilitas`, `Islami`), pintasan **Favorit** tersemat, dan pencarian cepat (`Ctrl+K`).
-  * Mobile (`< 1024px`): Bottom Navigation Bar (`Downloader`, `Tools`, `Pengaturan`) dengan jarak aman safe-area bawah dan filter kategori horizontal di katalog Tools.
+* **Navigasi Responsif (`AppSidebar` + `MobileBottomNav`), PWA Install & Favorit (`toolPrefsStore.ts`):**
+  * Desktop (`>= 1024px`): Sidebar kiri collapsible dengan menu `Downloader`, `Semua Tools`, filter kategori (`Maker`, `PDF & File`, `Dev & Teks`, `Utilitas`, `Islami`), pintasan **Favorit** tersemat, pencarian cepat (`Ctrl+K`), dan tombol **Instal App** non-intrusif (`usePwaInstall.ts`).
+  * Mobile (`< 1024px`): Bottom Navigation Bar (`Downloader`, `Tools`, `Pengaturan`) dengan jarak aman safe-area bawah, tombol **Instal** opsional di header, dan filter kategori horizontal di katalog Tools.
   * Kartu **Favorit** & **Terakhir Dipakai** (maksimal 4 terakhir) di atas katalog Tools, serta tombol **Pin/Favorit** (`aria-pressed`) di tiap kartu, disimpan di `localStorage`.
   * SPA Hash Routing: `#tools`, `#tools/<kategori>`, dan `#tool/<id>`, sementara hash `#https://...` tetap diprioritaskan `useShareTarget.ts` untuk membuka Downloader dan mengisi tautan otomatis.
 * **Lazy Registry (`frontend/src/tools/registry.ts`):** Setiap tool didaftarkan dengan metadata dan dimuat via `React.lazy(...)` agar bundle awal halaman Downloader tetap ringan (`pdf-lib` hanya dimuat saat membuka tool PDF).
-* **Katalog 16 Tool Client-Side (100% di Browser):**
-  * **Maker (4):** `QR Code Generator`, `Brat Text Generator`, `Photo Enhancer (Canvas HD)`, `Code Snippet Card` (2x DPR Canvas + syntax highlight PNG).
-  * **PDF & File (2):** `Image Compressor & Converter` (batch WebP/JPEG/PNG + hemat %), `Images to PDF & Gabung PDF` (berbasis `pdf-lib`).
-  * **Dev & Teks (5):** `JSON Formatter & Validator`, `Base64 & URL Encoder/Decoder` (teks UTF-8 & File ke Data URI), `Word Counter & Case Converter` (statistik real-time & slug/case), `Password & SHA-256 Generator`, `Color Picker & WCAG Checker`.
-  * **Utilitas (2):** `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`.
+* **Katalog 20 Tool Client-Side (100% di Browser):**
+  * **Maker (5):** `QR Code Generator`, `Brat Text Generator`, `Photo Enhancer (Canvas HD)`, `Code Snippet Card`, `Watermark & Crop Rasio Foto` (rasio `1:1`/`4:5`/`9:16`/`16:9` + watermark teks).
+  * **PDF & File (3):** `Image Compressor & Converter`, `Images to PDF & Gabung PDF`, `PDF Split & Putar Halaman` (`pdf-lib`).
+  * **Dev & Teks (6):** `JSON Formatter & Validator`, `Markdown Editor & Preview` (renderer AST React aman anti-XSS + ekspor `.md`), `Base64 & URL Encoder/Decoder`, `Word Counter & Case Converter`, `Password & SHA-256 Generator`, `Color Picker & WCAG Checker`.
+  * **Utilitas (3):** `Kalkulator Diskon & Cicilan`, `Kalkulator BMI & Target Tabungan`, `Konverter Satuan & Kecepatan Data` (Data Digital, Mbps ke MB/s, Panjang, Berat, Suhu).
   * **Islami (3):** `Kalkulator Zakat`, `Kalender & Konverter Hijriah` (`Intl` `islamic-umalqura`), `Tasbih Digital`.
